@@ -3,1162 +3,1991 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GLUOS - Sistema de Produtividade</title>
-    <link rel="stylesheet" href="style.css">
-    <link rel="icon" href="favicon.png" type="image/png" />
+    <title>Bolão Anual - Sistema de Palpites</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            display: flex;
+            height: 90vh;
+        }
+
+        .sidebar {
+            width: 240px;
+            background: linear-gradient(180deg, #2d3748 0%, #1a202c 100%);
+            padding: 25px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow-y: auto;
+        }
+
+        .bolao-selector-box {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            margin-bottom: 10px;
+        }
+
+        .bolao-selector-box label {
+            color: #cbd5e0;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        .bolao-selector-box select {
+            width: 100%;
+            padding: 8px 10px;
+            border-radius: 6px;
+            border: 1px solid #667eea;
+            background: #1a202c;
+            color: #fff;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .sidebar-title {
+            color: #fff;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+            opacity: 0.7;
+        }
+
+        .sidebar-btn {
+            padding: 12px 16px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            text-align: left;
+        }
+
+        .sidebar-btn:hover {
+            background: #764ba2;
+            transform: translateX(4px);
+        }
+
+        .sidebar-btn.active {
+            background: #764ba2;
+            box-shadow: 0 4px 12px rgba(118, 75, 162, 0.4);
+        }
+
+        .user-info {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 12px;
+            border-radius: 6px;
+            color: #fff;
+            font-size: 12px;
+            margin-top: auto;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .user-info.logged-in {
+            background: rgba(76, 175, 80, 0.2);
+            border-color: rgba(76, 175, 80, 0.5);
+        }
+
+        .logout-btn {
+            padding: 8px 12px;
+            background: #f44336;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-top: 8px;
+            width: 100%;
+        }
+
+        .logout-btn:hover {
+            background: #d32f2f;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+            background: #f8f9fa;
+        }
+
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        .page-header-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .page-header-bar h1 {
+            margin-bottom: 0;
+        }
+
+        .active-bolao-badge {
+            background: #edf2f7;
+            color: #2d3748;
+            border: 2px solid #667eea;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        h1 {
+            color: #1a202c;
+            margin-bottom: 30px;
+            font-size: 30px;
+        }
+
+        h2 {
+            color: #2d3748;
+            margin-bottom: 20px;
+            font-size: 22px;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        h3 {
+            color: #2d3748;
+            margin-bottom: 15px;
+            margin-top: 25px;
+            font-size: 18px;
+        }
+
+        h4 {
+            color: #2d3748;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 30px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 14px;
+        }
+
+        tr:hover {
+            background: #f8f9fa;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        .correct {
+            background: #c8e6c9 !important;
+            font-weight: 600;
+            color: #1b5e20;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #2d3748;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: inherit;
+            transition: border-color 0.3s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.3s;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #718096;
+        }
+
+        .btn-secondary:hover {
+            background: #4a5568;
+        }
+
+        .btn-danger {
+            background: #f44336;
+        }
+
+        .btn-danger:hover {
+            background: #d32f2f;
+        }
+
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 12px;
+            margin: 2px 4px 2px 0;
+        }
+
+        .back-btn {
+            margin-bottom: 20px;
+            background: #718096;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .game-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr auto;
+            gap: 10px;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            align-items: center;
+        }
+
+        .predictions-table {
+            font-size: 13px;
+        }
+
+        .predictions-table td {
+            padding: 8px 10px;
+        }
+
+        .predictions-table th {
+            padding: 10px;
+            font-size: 12px;
+        }
+
+        .week-selector {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+            border: 1px solid #e2e8f0;
+        }
+
+        .week-selector select {
+            max-width: 300px;
+        }
+
+        .empty-message {
+            background: white;
+            padding: 40px;
+            border-radius: 8px;
+            text-align: center;
+            color: #718096;
+            font-size: 16px;
+            border: 1px dashed #cbd5e0;
+        }
+
+        .login-container {
+            max-width: 400px;
+            margin: 0 auto;
+            padding: 40px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        .login-container h2 {
+            text-align: center;
+            margin-top: 0;
+        }
+
+        .admin-panel {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .admin-section {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .admin-section h3 {
+            margin-top: 0;
+        }
+
+        .bolao-manager-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            margin-bottom: 25px;
+            border-left: 5px solid #667eea;
+        }
+
+        .bolao-create-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: flex-end;
+            margin-bottom: 15px;
+        }
+
+        .bolao-create-row .form-group {
+            flex: 1;
+            min-width: 220px;
+            margin-bottom: 0;
+        }
+
+        .bolao-list-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .bolao-chip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            border-radius: 8px;
+            background: #f8f9fa;
+            border: 1px solid #cbd5e0;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .bolao-chip.selected {
+            background: #ebf4ff;
+            border-color: #667eea;
+            color: #4c51bf;
+        }
+
+        .player-list {
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 15px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .list-item:last-child {
+            border-bottom: none;
+        }
+
+        .list-item:hover {
+            background: #f8f9fa;
+        }
+
+        .badge {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .editResultHome, .editResultAway {
+            width: 70px !important;
+            min-width: 65px;
+            font-size: 15px !important;
+            font-weight: bold;
+            text-align: center;
+            padding: 8px !important;
+        }
+
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            border-radius: 8px;
+        }
+
+        @media (max-width: 1024px) {
+            .container {
+                flex-direction: column;
+                height: auto;
+            }
+
+            .sidebar {
+                width: 100%;
+                flex-direction: row;
+                flex-wrap: wrap;
+                padding: 15px;
+                gap: 10px;
+            }
+
+            .bolao-selector-box {
+                width: 100%;
+                margin-bottom: 5px;
+            }
+
+            .sidebar-title {
+                display: none;
+            }
+
+            .sidebar-btn {
+                white-space: nowrap;
+                flex: 1;
+                min-width: 120px;
+            }
+
+            .main-content {
+                padding: 20px;
+            }
+
+            .admin-panel {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .filter-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+        .filter-panel .form-group { margin-bottom: 0; }
+        .filter-panel .filter-actions { display: flex; align-items: end; }
+        .competition-picker { border: 2px solid #e2e8f0; border-radius: 6px; background: white; }
+        .competition-picker summary { cursor: pointer; padding: 10px 12px; font-size: 14px; }
+        .competition-options { padding: 8px 12px; max-height: 240px; overflow-y: auto; }
+        .competition-options label { display: flex; align-items: center; gap: 8px; padding: 6px 0; margin: 0; cursor: pointer; }
+        .competition-options input[type="checkbox"] { width: 18px; height: 18px; flex-shrink: 0; accent-color: #667eea; }
+        .competition-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+        .competition-actions button { border: 1px solid #667eea; border-radius: 4px; color: #4c51bf; background: white; padding: 6px 8px; cursor: pointer; }
+        #filteredSummary { color: #4a5568; margin-bottom: 20px; }
+    </style>
 </head>
 <body>
-
-    <!-- Menu Lateral (Sidebar) -->
-    <aside id="sidebar" class="sidebar hidden">
-        <div class="sidebar-header">
-            <h2>GLUOS</h2>
-            <button id="close-sidebar-btn" class="btn-icon">&times;</button>
-        </div>
-        <div class="sidebar-nav">
-            <a href="#" data-target="dashboard" class="nav-link active">🏠 Dashboard</a>
-            <a href="#" data-target="new-entry" class="nav-link">📝 Novo</a>
-            <a href="#" data-target="bulk-entries" class="nav-link">📝📋 Vários Novos</a>
-            <a href="#" data-target="multi-subject-entries" class="nav-link">📑 Vários Assuntos</a>
-            <a href="#" data-target="search" class="nav-link">🔍 Pesquisa</a>
-            <a href="#" data-target="search-eng" class="nav-link">👷 Pesquisa Engenheiro</a>
-            <a href="#" data-target="database" class="nav-link">🗄️ Base de Dados</a>
-            <a href="#" data-target="report" class="nav-link">📊 Relatórios</a>
-            <a href="#" data-target="stats" class="nav-link">📈 Estatísticas</a>
-        </div>
-        <div class="sidebar-footer">
-            <div class="user-profile">
-                <span id="sidebar-user-name">Usuário</span>
-                <button id="sidebar-profile-btn" class="btn-icon" title="Perfil">👤</button>
-            </div>
-            <button id="sidebar-logout-btn" class="btn btn--outline btn--full-width">Sair</button>
-        </div>
-    </aside>
-
-    <!-- Tela de Login -->
-    <div id="login-screen" class="screen active">
-        <div class="login-container">
-            <div class="login-card card">
-                <div class="card__body">
-                    <h1 class="login-title">GLUOS</h1>
-                    <p class="login-subtitle">Gerência de Licenciamento de Uso e Ocupação do Solo</p>
-                    <p class="login-description">Sistema de Produtividade</p>
-                    
-                    <div id="firebase-status" class="firebase-status">
-                        <span id="firebase-indicator" class="status-indicator status-indicator--warning"></span>
-                        <span id="firebase-status-text">Conectando ao Firebase...</span>
-                    </div>
-                    
-                    <form id="login-form" class="login-form">
-                        <div class="form-group">
-                            <label for="user-select" class="form-label">Selecione seu usuário:</label>
-                            <select id="user-select" name="user-select" class="form-control user-dropdown" required style="background-color: white; color: black; border: 2px solid #ccc; padding: 10px; font-size: 14px; cursor: pointer; position: relative; z-index: 999;">
-                                <option value="" style="color: #666;">-- Selecione um usuário --</option>
-                                <option value="Eduardo" style="color: black;">Eduardo</option>
-                                <option value="Wendel" style="color: black;">Wendel</option>
-                                <option value="Júlia" style="color: black;">Júlia</option>
-                                <option value="Tati" style="color: black;">Tati</option>
-                                <option value="Sônia" style="color: black;">Sônia</option>
-                                <option value="Rita" style="color: black;">Rita</option>
-                                <option value="Mara" style="color: black;">Mara</option>
-                                <option value="Gabriella" style="color: black;">Gabriella</option>
-                                <option value="Fabiano" style="color: black;">Fabiano</option>
-                                <option value="Andre" style="color: black;">Andre</option>
-                                <option value="Admin" style="color: black;">Admin</option>
-                            </select>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="password" class="form-label">Senha:</label>
-                            <input type="password" id="password" name="password" class="form-control" placeholder="Digite sua senha" required style="background-color: white; color: black; border: 2px solid #ccc; padding: 10px;">
-                        </div>
-                        
-                        <button type="submit" id="login-btn" class="btn btn--primary btn--full-width" style="background-color: #21808d; color: white; border: none; padding: 12px; cursor: pointer; font-size: 16px;">
-                            <span id="login-btn-text">Entrar</span>
-                            <span id="login-loader" class="hidden">Entrando...</span>
-                        </button>
-                    </form>
-                    
-                    <div id="login-error" class="error-message hidden"></div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Dashboard Principal -->
-<div id="dashboard-screen" class="screen">
-    <div class="dashboard-header">
-        <div class="container">
-            <div class="header-content">
-                <div class="header-info flex items-center gap-16">
-                    <button class="mobile-menu-btn btn btn--outline">☰ Menu</button>
-                    <div>
-                        <h2>Sistema GLUOS</h2>
-                        <p id="user-info">Bem-vindo!</p>
-                        <p id="datetime-info">Data e hora</p>
-                        <div class="sync-status">
-                            <span id="sync-indicator" class="status-indicator status-indicator--success"></span>
-                            <span id="sync-status-text">Sincronizado</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    
     <div class="container">
-        <div class="dashboard-content">
-            <h3>Selecione uma opção:</h3>
-            
-            <div class="dashboard-buttons">
-                <button id="new-entry-btn" class="btn btn--success btn--lg">
-                    <span>📝</span>
-                    Novo
-                </button>
-                <button id="bulk-entries-btn" class="btn btn--success btn--lg">
-                    <span>📝📋</span>
-                    Vários Novos
-                </button>
-                <button id="multi-subject-entries-btn" class="btn btn--success btn--lg">
-                    <span>📑</span>
-                    Novo: Vários assuntos
-                </button>
-                <button id="search-btn" class="btn btn--primary btn--lg">
-                    <span>🔍</span>
-                    Pesquisa
-                </button>
-                <button id="search-eng-btn" class="btn btn--warning btn--lg" style="background-color: #e68161; color: white;">
-                    <span>👷</span>
-                    Pesquisa Engenheiro
-                </button>
-                <button id="database-btn" class="btn btn--secondary btn--lg">
-                    <span>🗄️</span>
-                    Base de Dados Completa
-                </button>
-                <button id="profile-btn" class="btn btn--profile btn--lg">
-                    <span>👤</span>
-                    Perfil
-                </button>
-                <button id="report-btn" class="btn btn--info btn--lg">
-                    <span>📊</span>
-                    Relatório
-                </button>
-                <button id="stats-btn" class="btn btn--primary btn--lg">
-                    <span>📈</span>
-                    Estatísticas
-                </button>
+        <div class="sidebar">
+            <div class="bolao-selector-box">
+                <label for="globalBolaoSelect">🏆 Bolão Selecionado</label>
+                <select id="globalBolaoSelect" onchange="selectBolao(this.value)">
+                    <option value="legacy_2026">Bolão 2026 (Histórico)</option>
+                </select>
             </div>
 
-            <!-- Campo Guia do Sistema -->
-            <div class="system-guide-card card">
-                <div class="card__header">
-                    <h4>📖 Guia do Sistema</h4>
-                </div>
-                <div class="card__body">
-                    <ul class="guide-list">
-                        <li><strong>Novo:</strong> Cadastre uma única entrada indicando o número do assunto e do processo/protocolo.</li>
-                        <li><strong>Vários Novos:</strong> Cadastre múltiplos processos (até 10) sob um mesmo assunto de forma rápida.</li>
-                        <li><strong>Novo: Vários Assuntos:</strong> Vincule até 5 assuntos diferentes a um único número de processo/protocolo.</li>
-                        <li><strong>Pesquisa:</strong> Busque processos já lançados por número, data, servidor, contribuinte ou CTM responsável.</li>
-                        <li><strong>Pesquisa Engenheiro:</strong> Busque informações diretamente na base dos Analistas/Engenheiros.</li>
-                        <li><strong>Base de Dados Completa:</strong> Visualize, filtre, edite ou exclua todos os registros armazenados no sistema.</li>
-                        <li><strong>Perfil:</strong> Altere sua senha e gerencie suas credenciais de acesso.</li>
-                        <li><strong>Relatório:</strong> Gere relatórios pessoais de produtividade ou relatórios consolidados por equipe.</li>
-                    </ul>
-                </div>
-            </div>
+            <div class="sidebar-title">Navegação</div>
+            <button class="sidebar-btn active" onclick="showPage('dashboard', this)">📊 Dashboard</button>
+            <button class="sidebar-btn" onclick="showPage('players', this)">👥 Jogadores</button>
+            <button class="sidebar-btn" onclick="showPage('predictions', this)">🎯 Palpites e Resultados</button>
+            <button class="sidebar-btn" onclick="showPage('statistics', this)">📈 Estatísticas</button>
+            <button class="sidebar-btn" onclick="showPage('tableFilters', this)">🔍 Tabela Filtros</button>
+            <button class="sidebar-btn" onclick="showPage('admin', this)">⚙️ Cadastros</button>
+            <div class="user-info" id="userInfo">Não autenticado</div>
+            <button class="logout-btn" id="logoutBtn" style="display: none;" onclick="logout()">Logout</button>
         </div>
-    </div>
-</div>
 
-    <!-- Tela de Nova Entrada -->
-    <div id="new-entry-screen" class="screen">
-        <div class="screen-header">
-            <div class="container">
-                <div class="header-content">
-                    <div class="flex items-center gap-16">
-                        <button class="mobile-menu-btn btn btn--outline">☰ Menu</button>
-                        <h2>Nova Entrada</h2>
+        <div class="main-content">
+            <!-- DASHBOARD -->
+            <div id="dashboard" class="page active">
+                <div class="page-header-bar">
+                    <h1 id="dashboardTitle">🏆 Bolão 2026 (Histórico)</h1>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <label for="dashboardBolaoSelect" style="margin: 0; font-weight: 600;">Trocar Edição:</label>
+                        <select id="dashboardBolaoSelect" onchange="selectBolao(this.value)" style="width: auto; min-width: 210px; font-weight: 600;">
+                            <option value="legacy_2026">Bolão 2026 (Histórico)</option>
+                        </select>
                     </div>
                 </div>
-            </div>
-        </div>
-        
-        <div class="container">
-            <div class="form-container">
-                <form id="new-entry-form" class="card">
-                    <div class="card__body">
-                        <div class="form-group">
-                            <label for="subject-number" class="form-label">Número do Assunto (1-51):</label>
-                            <input type="number" id="subject-number" class="form-control" min="1" max="51" placeholder="Digite o número do assunto">
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="subject-select" class="form-label">Ou selecione o assunto: *</label>
-                            <select id="subject-select" class="form-control" required>
-                                <option value="">-- Selecione o assunto --</option>
-                            </select>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="process-number" class="form-label">Nº Processo/Protocolo: *</label>
-                            <input type="text" id="process-number" class="form-control" placeholder="informe número do processo ou protocolo, ou digite 0" required>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="contributor" class="form-label">Contribuinte:</label>
-                            <input type="text" id="contributor" class="form-control" placeholder="Nome do contribuinte">
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="ctm" class="form-label">CTM:</label>
-                            <input type="text" id="ctm" class="form-control" placeholder="CTM">
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="observation" class="form-label">Observação:</label>
-                            <textarea id="observation" class="form-control" rows="4" placeholder="Digite suas observações aqui..."></textarea>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="habite-number" class="form-label">Número do Habite-se/Alvará:</label>
-                            <input type="text" id="habite-number" class="form-control" placeholder="Número do Habite-se/Alvará">
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="alvara-situation" class="form-label">Situação do Alvará de Funcionamento/Estudo de Viabilidade:</label>
-                            <select id="alvara-situation" class="form-control">
-                                <option value="">-- Selecione --</option>
-                                <option value="Deferido">Deferido</option>
-                                <option value="Indeferido">Indeferido</option>
-                                <option value="Em Análise">Em Análise</option>
-                                <option value="Pendente">Pendente</option>
-                            </select>
-                        </div>
-                        
-                        <button type="submit" class="btn btn--success btn--full-width">
-                            <span id="save-btn-text">Salvar Entrada</span>
-                            <span id="save-loader" class="hidden">Salvando...</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- Tela de Múltiplas Entradas -->
-    <div id="multiple-entries-screen" class="screen">
-        <div class="screen-header">
-            <div class="container">
-                <div class="header-content">
-                    <div class="flex items-center gap-16">
-                        <button class="mobile-menu-btn btn btn--outline">☰ Menu</button>
-                        <h2>Múltiplas Entradas</h2>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <div class="container">
-            <div class="form-container">
-                <div class="card">
-                    <div class="card__body">
-                        <h3>1. Escolha o assunto comum:</h3>
-                        <div class="form-group">
-                            <label for="multi-subject-number" class="form-label">Número do Assunto (1-51):</label>
-                            <input type="number" id="multi-subject-number" class="form-control" min="1" max="51" placeholder="Digite o número do assunto">
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="multi-subject-select" class="form-label">Ou selecione o assunto: *</label>
-                            <select id="multi-subject-select" class="form-control" required>
-                                <option value="">-- Selecione o assunto --</option>
-                            </select>
-                        </div>
-                        
-                        <button type="button" id="set-subject-btn" class="btn btn--primary">Definir Assunto</button>
-                    </div>
-                </div>
-                
-                <div id="multiple-forms-container" class="hidden">
-                    <div class="selected-subject-info card">
-                        <div class="card__body">
-                            <h4>Assunto selecionado:</h4>
-                            <p id="selected-subject-text"></p>
-                            <button type="button" id="add-process-btn" class="btn btn--secondary">Adicionar Processo</button>
-                            <button type="button" id="save-all-btn" class="btn btn--success">Salvar Todas as Entradas</button>
-                        </div>
-                    </div>
-                    
-                    <div id="processes-container"></div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Tela de Pesquisa Original -->
-    <div id="search-screen" class="screen">
-        <div class="screen-header">
-            <div class="container">
-                <div class="header-content">
-                    <div class="flex items-center gap-16">
-                        <button class="mobile-menu-btn btn btn--outline">☰ Menu</button>
-                        <h2>Pesquisar Processos</h2>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <div class="container search-wide">
-            <div class="search-container">
-                <div class="search-form card">
-                    <div class="card__body">
-                        <div class="search-tabs">
-                            <button type="button" class="tab-btn active" data-tab="process">Por Processo</button>
-                            <button type="button" class="tab-btn" data-tab="date">Por Data</button>
-                            <button type="button" class="tab-btn" data-tab="server">Por Servidor</button>
-                            <button type="button" class="tab-btn" data-tab="contributor">Por Contribuinte</button>
-                            <button type="button" class="tab-btn" data-tab="ctm">Por CTM</button>
-                        </div>
-                        
-                        <div id="process-search" class="search-tab active">
-                            <div class="form-group">
-                                <label for="search-process" class="form-label">Número do Processo:</label>
-                                <input type="text" id="search-process" class="form-control" placeholder="Digite o número do processo">
-                            </div>
-                        </div>
-                        
-                        <div id="date-search" class="search-tab">
-                            <div class="form-group">
-                                <label for="search-date" class="form-label">Data:</label>
-                                <input type="date" id="search-date" class="form-control">
-                            </div>
-                        </div>
-                        
-                        <div id="server-search" class="search-tab">
-                            <div class="form-group">
-                                <label for="search-server" class="form-label">Servidor:</label>
-                                <select id="search-server" class="form-control">
-                                    <option value="">-- Selecione --</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div id="contributor-search" class="search-tab">
-                            <div class="form-group">
-                                <label for="search-contributor" class="form-label">Nome do Contribuinte:</label>
-                                <input type="text" id="search-contributor" class="form-control" placeholder="Digite o nome do contribuinte">
-                            </div>
-                        </div>
-
-                        <div id="ctm-search" class="search-tab">
-                            <div class="form-group">
-                                <label for="search-ctm" class="form-label">CTM:</label>
-                                <input type="text" id="search-ctm" class="form-control" placeholder="Digite o CTM">
-                            </div>
-                        </div>
-                        
-                        <button type="button" id="search-submit" class="btn btn--primary">
-                            <span id="search-btn-text">Pesquisar</span>
-                            <span id="search-loader" class="hidden">Pesquisando...</span>
-                        </button>
-                    </div>
-                </div>
-                
-                <div id="search-results" class="results-container hidden">
-                    <h3>Resultados da Pesquisa</h3>
-                    <div class="table-container">
-                        <table id="search-table" class="data-table">
+                <div class="dashboard-grid">
+                    <div>
+                        <h2>Classificação Geral</h2>
+                        <table id="classificationTable">
                             <thead>
                                 <tr>
-                                    <th>Data</th>
-                                    <th>Hora</th>
-                                    <th>Servidor</th>
-                                    <th>N° Processo</th>
-                                    <th>Assunto</th>
-                                    <th>Contribuinte</th>
-                                    <th>CTM</th>
-                                    <th>Observação</th>
-                                </tr>
-                            </thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- NOVA TELA: Pesquisa Engenheiro -->
-    <div id="search-eng-screen" class="screen">
-        <div class="screen-header">
-            <div class="container">
-                <div class="header-content">
-                    <div class="flex items-center gap-16">
-                        <button class="mobile-menu-btn btn btn--outline">☰ Menu</button>
-                        <h2>Pesquisar Analistas/Engenheiros</h2>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <div class="container search-wide">
-            <div class="search-container">
-                <div class="search-form card">
-                    <div class="card__body">
-                        <div class="search-tabs">
-                            <button type="button" class="tab-btn search-eng-tab active" data-tab="process-search-eng">Por Processo</button>
-                            <button type="button" class="tab-btn search-eng-tab" data-tab="date-search-eng">Por Data</button>
-                            <button type="button" class="tab-btn search-eng-tab" data-tab="server-search-eng">Por Servidor</button>
-                            <button type="button" class="tab-btn search-eng-tab" data-tab="contributor-search-eng">Por Contribuinte</button>
-                            <button type="button" class="tab-btn search-eng-tab" data-tab="ctm-search-eng">Por CTM</button>
-                        </div>
-                        
-                        <div id="process-search-eng" class="search-tab search-eng-panel active">
-                            <div class="form-group">
-                                <label for="input-process-eng" class="form-label">Número do Processo:</label>
-                                <input type="text" id="input-process-eng" class="form-control" placeholder="Digite o número exato do processo">
-                            </div>
-                        </div>
-                        
-                        <div id="date-search-eng" class="search-tab search-eng-panel">
-                            <div class="form-group">
-                                <label for="input-date-eng" class="form-label">Data:</label>
-                                <input type="date" id="input-date-eng" class="form-control">
-                            </div>
-                        </div>
-                        
-                        <div id="server-search-eng" class="search-tab search-eng-panel">
-                            <div class="form-group">
-                                <label for="input-server-eng" class="form-label">Servidor:</label>
-                                <input type="text" id="input-server-eng" class="form-control" placeholder="Digite o nome exato do servidor">
-                            </div>
-                        </div>
-
-                        <div id="contributor-search-eng" class="search-tab search-eng-panel">
-                            <div class="form-group">
-                                <label for="input-contributor-eng" class="form-label">Nome do Contribuinte:</label>
-                                <input type="text" id="input-contributor-eng" class="form-control" placeholder="Digite o nome exato do contribuinte">
-                            </div>
-                        </div>
-
-                        <div id="ctm-search-eng" class="search-tab search-eng-panel">
-                            <div class="form-group">
-                                <label for="input-ctm-eng" class="form-label">CTM:</label>
-                                <input type="text" id="input-ctm-eng" class="form-control" placeholder="Digite o CTM exato">
-                            </div>
-                        </div>
-                        
-                        <button type="button" id="search-submit-eng" class="btn btn--warning">
-                            <span id="search-btn-text-eng">Pesquisar na Base de Engenheiros</span>
-                            <span id="search-loader-eng" class="hidden">Pesquisando e Baixando...</span>
-                        </button>
-                    </div>
-                </div>
-                
-                <div id="search-results-eng" class="results-container hidden">
-                    <h3>Resultados da Pesquisa - Engenharia</h3>
-                    <div class="table-container">
-                        <table id="search-table-eng" class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Data</th>
-                                    <th>Hora</th>
-                                    <th>Servidor</th>
-                                    <th>N° Processo</th>
-                                    <th>Assunto</th>
-                                    <th>Contribuinte</th>
-                                    <th>CTM</th>
-                                    <th>Observação</th>
-                                </tr>
-                            </thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Tela da Base de Dados -->
-    <div id="database-screen" class="screen">
-        <div class="screen-header">
-            <div class="container">
-                <div class="header-content">
-                    <div class="flex items-center gap-16">
-                        <button class="mobile-menu-btn btn btn--outline">☰ Menu</button>
-                        <h2>Base de Dados Completa</h2>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <div class="container">
-            <div class="database-container">
-                <div class="filters-card card">
-                    <div class="card__body">
-                        <h3>Filtros</h3>
-                        <div class="filters-row">
-                            <div class="form-group">
-                                <label for="filter-server" class="form-label">Servidor:</label>
-                                <select id="filter-server" class="form-control">
-                                    <option value="">Todos</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label for="filter-subject" class="form-label">Assunto:</label>
-                                <select id="filter-subject" class="form-control">
-                                    <option value="">Todos</option>
-                                </select>
-                            </div>
-                            <div class="form-group">
-                                <label for="filter-date" class="form-label">Data:</label>
-                                <input type="date" id="filter-date" class="form-control">
-                            </div>
-                        </div>
-                        <button type="button" id="apply-filters" class="btn btn--primary">Aplicar Filtros</button>
-                        <button type="button" id="clear-filters" class="btn btn--outline">Limpar Filtros</button>
-                    </div>
-                </div>
-                
-                <div class="database-results">
-                    <!-- Controles de paginação superiores -->
-                    <div class="pagination-container">
-                        <div class="pagination-info">
-                            <span id="pagination-info-text">Mostrando 1-500 de 1000 registros</span>
-                        </div>
-                        <div class="pagination-controls">
-                            <button id="first-page-btn" class="btn btn--sm btn--outline" title="Primeira página">« Primeira</button>
-                            <button id="prev-page-btn" class="btn btn--sm btn--outline" title="Página anterior">‹ Anterior</button>
-
-                            <div class="page-numbers" id="page-numbers-top">
-                                <!-- Números das páginas serão inseridos aqui -->
-                            </div>
-
-                            <button id="next-page-btn" class="btn btn--sm btn--outline" title="Próxima página">Próximo ›</button>
-                            <button id="last-page-btn" class="btn btn--sm btn--outline" title="Última página">Última »</button>
-                        </div>
-                    </div>
-
-                    <div class="results-header">
-                        <h3>Registros</h3>
-                        <span id="total-records" class="records-count">0 registros</span>
-                    </div>
-                    <div class="table-container">
-                        <table id="database-table" class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Data</th>
-                                    <th>Hora</th>
-                                    <th>Servidor</th>
-                                    <th>N° Processo</th>
-                                    <th>Assunto</th>
-                                    <th>Contribuinte</th>
-                                    <th>CTM</th>
-                                    <th>Observação</th>
-                                    <th>Ações</th>
-                                </tr>
-                            </thead>
-                            <tbody></tbody>
-                        </table>
-                    </div>
-
-                    <!-- Controles de paginação inferiores -->
-                    <div class="pagination-container">
-                        <div class="pagination-info">
-                            <span id="pagination-info-text-bottom">Mostrando 1-500 de 1000 registros</span>
-                        </div>
-                        <div class="pagination-controls">
-                            <button id="first-page-btn-bottom" class="btn btn--sm btn--outline" title="Primeira página">« Primeira</button>
-                            <button id="prev-page-btn-bottom" class="btn btn--sm btn--outline" title="Página anterior">‹ Anterior</button>
-
-                            <div class="page-numbers" id="page-numbers-bottom">
-                                <!-- Números das páginas serão inseridos aqui -->
-                            </div>
-
-                            <button id="next-page-btn-bottom" class="btn btn--sm btn--outline" title="Próxima página">Próximo ›</button>
-                            <button id="last-page-btn-bottom" class="btn btn--sm btn--outline" title="Última página">Última »</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Tela Vários Novos -->
-    <div id="bulk-entries-screen" class="screen">
-        <div class="screen-header">
-            <div class="container">
-                <div class="header-content">
-                    <div class="flex items-center gap-16">
-                        <button class="mobile-menu-btn btn btn--outline">☰ Menu</button>
-                        <h2>Vários Novos</h2>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="container">
-            <div class="form-container">
-                <div class="content-card card">
-                    <div class="card__body">
-                        <!-- Seleção de Assunto -->
-                        <div id="bulk-selection-section" class="form-section">
-                            <h3 style="margin-bottom: 20px;">Seleção do Assunto</h3>
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <label for="bulk-subject-number" class="form-label">ID do Assunto (1-51):</label>
-                                    <input type="number" id="bulk-subject-number" class="form-control" min="1" max="51" placeholder="Digite o ID">
-                                </div>
-                                <div class="form-group">
-                                    <label for="bulk-subject-select" class="form-label">Assunto:</label>
-                                    <select id="bulk-subject-select" class="form-control" required>
-                                        <option value="">Selecione um assunto...</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="form-group">
-                                <label for="bulk-quantity" class="form-label">Quantidade de processos (1-10):</label>
-                                <input type="number" id="bulk-quantity" class="form-control" min="1" max="10" value="5" placeholder="Digite a quantidade">
-                            </div>
-                            <button type="button" id="generate-bulk-forms" class="btn btn--primary">Gerar Formulários</button>
-                        </div>
-
-                        <!-- Container dos formulários gerados -->
-                        <div id="bulk-forms-container" class="form-section hidden">
-                            <h3 style="margin-bottom: 15px;">Processos para Cadastro</h3>
-                            <div id="bulk-selected-subject" class="selected-subject">
-                                <strong>Assunto selecionado:</strong> <span id="bulk-selected-subject-text"></span>
-                            </div>
-
-                            <div id="bulk-processes-container"></div>
-
-                            <div class="action-buttons" style="margin-top: 25px; display: flex; gap: 15px;">
-                                <button type="button" id="save-all-bulk" class="btn btn--success btn--lg">
-                                    <span>💾</span>
-                                    Salvar Todas as Entradas
-                                </button>
-                                <button type="button" id="reset-bulk-forms" class="btn btn--secondary btn--lg">
-                                    Limpar Tudo
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Tela de Relatórios -->
-    <div id="report-screen" class="screen">
-        <div class="screen-header">
-            <div class="container">
-                <div class="header-content">
-                    <div class="flex items-center gap-16">
-                        <button class="mobile-menu-btn btn btn--outline">☰ Menu</button>
-                        <h2>Relatórios</h2>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <div class="container">
-            <div class="report-container">
-                <div class="report-type-selector card">
-                    <div class="card__body">
-                        <h3>Tipo de Relatório</h3>
-                        <div class="report-buttons">
-                            <button id="personal-report-btn" class="btn btn--primary btn--lg">
-                                <span>📊</span>
-                                Relatório Pessoal
-                            </button>
-                            <button id="complete-report-btn" class="btn btn--secondary btn--lg">
-                                <span>📈</span>
-                                Relatório Completo
-                            </button>
-                            <button id="subject-report-btn" class="btn btn--info btn--lg">
-                                <span>📋</span>
-                                Relatórios por Assunto
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                
-                <div id="report-form" class="report-form card hidden">
-                    <div class="card__body">
-                        <h3 id="report-form-title">Relatório</h3>
-                        <div class="form-group">
-                            <label for="report-start-date" class="form-label">Data Inicial: *</label>
-                            <input type="date" id="report-start-date" class="form-control" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="report-end-date" class="form-label">Data Final: *</label>
-                            <input type="date" id="report-end-date" class="form-control" required>
-                        </div>
-                        <button type="button" id="generate-report-btn" class="btn btn--success">
-                            <span id="generate-btn-text">Gerar Relatório</span>
-                            <span id="generate-loader" class="hidden">Gerando...</span>
-                        </button>
-                    </div>
-                </div>
-                
-                <div id="report-results" class="report-results hidden">
-                    <div class="report-info card">
-                        <div class="card__body">
-                            <h3 id="report-title">Relatório</h3>
-                            <div id="report-meta" class="report-meta"></div>
-                        </div>
-                    </div>
-                    
-                    <div class="report-table card">
-                        <div class="card__body">
-                            <div class="table-container">
-                                <table id="report-table" class="data-table">
-                                    <thead id="report-table-head"></thead>
-                                    <tbody id="report-table-body"></tbody>
-                                    <tfoot id="report-table-foot"></tfoot>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div id="report-summary" class="report-summary card hidden">
-                        <div class="card__body">
-                            <h4>Resumo</h4>
-                            <div id="summary-content"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Tela de Novo: Vários assuntos (LADO A LADO: Processo na Esquerda, Assuntos na Direita) -->
-    <div id="multi-subject-entries-screen" class="screen">
-        <div class="screen-header">
-            <div class="container multi-subject-wide">
-                <div class="header-content">
-                    <div class="flex items-center gap-16">
-                        <button class="mobile-menu-btn btn btn--outline">☰ Menu</button>
-                        <h2>Novo: Vários assuntos</h2>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="container multi-subject-wide">
-            <form id="multi-subject-form" class="card">
-                <div class="card__body">
-                    <div class="multi-subject-grid">
-                        
-                        <!-- Coluna ESQUERDA: Dados do Processo (1º na ordem do Tab) -->
-                        <div class="form-section">
-                            <h3 class="section-title">Dados do Processo</h3>
-
-                            <div class="form-group">
-                                <label for="multi-process-number" class="form-label">Nº Processo/Protocolo *</label>
-                                <input type="text" id="multi-process-number" class="form-control" 
-                                       placeholder="Informe o número do processo ou protocolo" required>
-                            </div>
-
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <label for="multi-contributor" class="form-label">Contribuinte</label>
-                                    <input type="text" id="multi-contributor" class="form-control" 
-                                           placeholder="Nome do contribuinte">
-                                </div>
-
-                                <div class="form-group">
-                                    <label for="multi-ctm" class="form-label">CTM</label>
-                                    <input type="text" id="multi-ctm" class="form-control" 
-                                           placeholder="CTM">
-                                </div>
-                            </div>
-
-                            <div class="form-group">
-                                <label for="multi-observation" class="form-label">Observação</label>
-                                <textarea id="multi-observation" class="form-control" rows="2"
-                                          placeholder="Digite suas observações aqui..."></textarea>
-                            </div>
-
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <label for="multi-habite-number" class="form-label">Número do Habite-se/Alvará</label>
-                                    <input type="text" id="multi-habite-number" class="form-control" 
-                                           placeholder="Número do Habite-se/Alvará">
-                                </div>
-
-                                <div class="form-group">
-                                    <label for="multi-alvara-situation" class="form-label">Situação do Alvará/Estudo</label>
-                                    <select id="multi-alvara-situation" class="form-control">
-                                        <option value="">-- Selecione --</option>
-                                        <option value="Deferido">Deferido</option>
-                                        <option value="Indeferido">Indeferido</option>
-                                        <option value="Em Análise">Em Análise</option>
-                                        <option value="Pendente">Pendente</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Coluna DIREITA: Assuntos (2º na ordem do Tab) -->
-                        <div class="form-section">
-                            <h3 class="section-title">Assuntos (até 5)</h3>
-
-                            <!-- Assuntos 1 a 5 omitidos para brevidade da cópia (manter como estava no original) -->
-                            <!-- ... -->
-                            
-                            <!-- Exemplo Assunto 1 -->
-                            <div class="subject-row">
-                                <h4>Assunto 1</h4>
-                                <div class="form-row">
-                                    <div class="form-group id-group">
-                                        <label for="subject1-id" class="form-label">ID (1-51)</label>
-                                        <input type="number" id="subject1-id" class="form-control subject-id" 
-                                               min="1" max="51" placeholder="ID">
-                                    </div>
-                                    <div class="form-group select-group">
-                                        <label for="subject1-select" class="form-label">Selecione o assunto</label>
-                                        <select id="subject1-select" class="form-control subject-select">
-                                            <option value="">-- Selecione o assunto --</option>
-                                        </select>
-                                    </div>
-                                </div>
-                            </div>
-                            <!-- ... (mesma coisa para 2, 3, 4 e 5) ... -->
-                            <div class="subject-row">
-                                <h4>Assunto 2</h4>
-                                <div class="form-row">
-                                    <div class="form-group id-group">
-                                        <label for="subject2-id" class="form-label">ID (1-51)</label>
-                                        <input type="number" id="subject2-id" class="form-control subject-id" min="1" max="51" placeholder="ID">
-                                    </div>
-                                    <div class="form-group select-group">
-                                        <label for="subject2-select" class="form-label">Selecione o assunto</label>
-                                        <select id="subject2-select" class="form-control subject-select"><option value="">-- Selecione o assunto --</option></select>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="subject-row">
-                                <h4>Assunto 3</h4>
-                                <div class="form-row">
-                                    <div class="form-group id-group">
-                                        <label for="subject3-id" class="form-label">ID (1-51)</label>
-                                        <input type="number" id="subject3-id" class="form-control subject-id" min="1" max="51" placeholder="ID">
-                                    </div>
-                                    <div class="form-group select-group">
-                                        <label for="subject3-select" class="form-label">Selecione o assunto</label>
-                                        <select id="subject3-select" class="form-control subject-select"><option value="">-- Selecione o assunto --</option></select>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="subject-row">
-                                <h4>Assunto 4</h4>
-                                <div class="form-row">
-                                    <div class="form-group id-group">
-                                        <label for="subject4-id" class="form-label">ID (1-51)</label>
-                                        <input type="number" id="subject4-id" class="form-control subject-id" min="1" max="51" placeholder="ID">
-                                    </div>
-                                    <div class="form-group select-group">
-                                        <label for="subject4-select" class="form-label">Selecione o assunto</label>
-                                        <select id="subject4-select" class="form-control subject-select"><option value="">-- Selecione o assunto --</option></select>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="subject-row">
-                                <h4>Assunto 5</h4>
-                                <div class="form-row">
-                                    <div class="form-group id-group">
-                                        <label for="subject5-id" class="form-label">ID (1-51)</label>
-                                        <input type="number" id="subject5-id" class="form-control subject-id" min="1" max="51" placeholder="ID">
-                                    </div>
-                                    <div class="form-group select-group">
-                                        <label for="subject5-select" class="form-label">Selecione o assunto</label>
-                                        <select id="subject5-select" class="form-control subject-select"><option value="">-- Selecione o assunto --</option></select>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                    </div>
-
-                    <button type="submit" class="btn btn--success btn--full-width" style="margin-top: 20px;">
-                        <span id="multi-save-btn-text">Salvar Entradas</span>
-                        <span id="multi-save-loader" class="hidden">Salvando...</span>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Tela de Estatísticas -->
-    <div id="stats-screen" class="screen">
-        <div class="screen-header">
-            <div class="container">
-                <div class="header-content">
-                    <div class="flex items-center gap-16">
-                        <button class="mobile-menu-btn btn btn--outline">☰ Menu</button>
-                        <h2>Estatísticas do Sistema</h2>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="container">
-            <!-- Filtro de Mês/Ano -->
-            <div class="card mb-8">
-                <div class="card__body flex items-center gap-16 flex-wrap">
-                    <label for="stats-month-filter" class="form-label m-0"><strong>Selecione o Mês/Ano:</strong></label>
-                    <input type="month" id="stats-month-filter" class="form-control" style="width: auto;">
-                    <button id="stats-filter-btn" class="btn btn--primary btn--sm">Filtrar</button>
-                </div>
-            </div>
-
-            <!-- Quadro de Estatísticas Principais -->
-            <div class="stats-summary-grid">
-                <div class="card stat-card">
-                    <div class="card__body text-center">
-                        <span class="stat-icon">📂</span>
-                        <h3 id="stat-total-entries">0</h3>
-                        <p class="stat-label">Total Geral de Entradas</p>
-                    </div>
-                </div>
-                <div class="card stat-card">
-                    <div class="card__body text-center">
-                        <span class="stat-icon">📅</span>
-                        <h3 id="stat-monthly-entries">0</h3>
-                        <p class="stat-label">Entradas no Mês</p>
-                    </div>
-                </div>
-                <div class="card stat-card">
-                    <div class="card__body text-center">
-                        <span class="stat-icon">📊</span>
-                        <h3 id="stat-daily-avg">0</h3>
-                        <p class="stat-label">Média Diária (Dias Ativos)</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Quadro Top 10 Assuntos Mensais -->
-            <div class="card mt-8 mb-8">
-                <div class="card__header">
-                    <h4>🏆 Top 10 Assuntos Mais Utilizados no Mês</h4>
-                </div>
-                <div class="card__body">
-                    <ol id="stat-top10-list" class="top10-list">
-                        <li>Nenhum dado encontrado no mês.</li>
-                    </ol>
-                </div>
-            </div>
-
-            <!-- Gráficos Mensais -->
-            <div class="card mt-8 mb-8">
-                <div class="card__header">
-                    <h4>📈 Evolução Diária - Top 1 a 5 Assuntos do Mês</h4>
-                </div>
-                <div class="card__body">
-                    <div class="chart-container">
-                        <canvas id="chart-top1-5"></canvas>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card mt-8 mb-8">
-                <div class="card__header">
-                    <h4>📉 Evolução Diária - Top 6 a 10 Assuntos do Mês</h4>
-                </div>
-                <div class="card__body">
-                    <div class="chart-container">
-                        <canvas id="chart-top6-10"></canvas>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tabela Geral de Assuntos com % -->
-            <div class="card mt-8 mb-8">
-                <div class="card__header">
-                    <h4>📋 Distribuição Geral por Tipo de Assunto</h4>
-                </div>
-                <div class="card__body">
-                    <div class="table-container">
-                        <table class="data-table" id="stats-subject-table">
-                            <thead>
-                                <tr>
-                                    <th>#</th>
-                                    <th>Nome do Assunto</th>
-                                    <th>Quantidade Total</th>
-                                    <th>Porcentagem (%)</th>
+                                    <th>Posição</th>
+                                    <th>Jogador</th>
+                                    <th>Pontos</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <!-- Preenchido via JS -->
+                                <tr>
+                                    <td colspan="3" style="text-align: center; color: #718096;">Carregando...</td>
+                                </tr>
                             </tbody>
-                            <tfoot>
-                                <!-- Soma total preenchida via JS -->
-                            </tfoot>
                         </table>
                     </div>
                 </div>
             </div>
-        </div>
-    </div>
 
-    <!-- Modais omitidos pois permanecem idênticos -->
-    <!-- Detalhamento anual do relatório por assunto -->
-    <div id="subject-report-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="subject-report-modal-title">
-        <div class="modal-content subject-report-modal-content">
-            <div class="modal-header">
-                <h3 id="subject-report-modal-title">Relatório por Assunto</h3>
-            </div>
-            <div class="modal-body">
-                <div class="form-group">
-                    <label for="subject-report-year" class="form-label">Escolha o ano:</label>
-                    <select id="subject-report-year" class="form-control"></select>
+            <!-- JOGADORES -->
+            <div id="players" class="page">
+                <button class="back-btn" onclick="showPage('dashboard')">← Voltar</button>
+                <div class="page-header-bar">
+                    <h1>👥 Participantes do Bolão</h1>
+                    <span class="active-bolao-badge" data-bolao-badge>Bolão 2026 (Histórico)</span>
                 </div>
-                <p class="subject-report-help">Dias úteis: datas com pelo menos uma entrada na base, independentemente do assunto. Média anual: total de entradas do assunto dividido pelos dias com entradas no ano.</p>
-                <div class="table-container">
-                    <table id="subject-monthly-table" class="data-table">
-                        <thead><tr><th>Mês</th><th>Entradas</th><th>Dias úteis</th><th>Média</th></tr></thead>
-                        <tbody id="subject-monthly-body"></tbody>
-                        <tfoot id="subject-monthly-foot"></tfoot>
+                <div id="playersList" class="player-list">
+                    <div class="empty-message">Nenhum jogador cadastrado.</div>
+                </div>
+            </div>
+
+            <!-- PALPITES E RESULTADOS -->
+            <div id="predictions" class="page">
+                <button class="back-btn" onclick="showPage('dashboard')">← Voltar</button>
+                <div class="page-header-bar">
+                    <h1>🎯 Palpites e Resultados</h1>
+                    <span class="active-bolao-badge" data-bolao-badge>Bolão 2026 (Histórico)</span>
+                </div>
+                <div id="predictionsList"></div>
+            </div>
+
+            <!-- ESTATÍSTICAS -->
+            <div id="statistics" class="page">
+                <button class="back-btn" onclick="showPage('dashboard')">← Voltar</button>
+                <div class="page-header-bar">
+                    <h1>📈 Estatísticas</h1>
+                    <span class="active-bolao-badge" data-bolao-badge>Bolão 2026 (Histórico)</span>
+                </div>
+                <div id="statisticsContent"></div>
+            </div>
+
+            <!-- TABELA FILTROS -->
+            <div id="tableFilters" class="page">
+                <button class="back-btn" onclick="showPage('dashboard')">← Voltar</button>
+                <div class="page-header-bar">
+                    <h1>🔍 Tabela Filtros</h1>
+                    <span class="active-bolao-badge" data-bolao-badge>Bolão 2026 (Histórico)</span>
+                </div>
+                <div class="filter-panel">
+                    <div class="form-group">
+                        <label id="filterCompetitionLabel">Campeonatos incluídos</label>
+                        <details class="competition-picker" aria-labelledby="filterCompetitionLabel">
+                            <summary id="filterCompetitionSummary">Todos os campeonatos</summary>
+                            <div class="competition-actions">
+                                <button type="button" onclick="setAllCompetitions(true)">Marcar todos</button>
+                                <button type="button" onclick="setAllCompetitions(false)">Desmarcar todos</button>
+                            </div>
+                            <div id="filterCompetitionOptions" class="competition-options"></div>
+                        </details>
+                        <small style="color: #718096;">Desmarque para excluir dos jogos e da pontuação.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="filterStartDate">Data inicial</label>
+                        <input type="date" id="filterStartDate" onchange="renderFilteredTables()">
+                    </div>
+                    <div class="form-group">
+                        <label for="filterEndDate">Data final</label>
+                        <input type="date" id="filterEndDate" onchange="renderFilteredTables()">
+                    </div>
+                    <div class="form-group">
+                        <label for="filterTeam">Time</label>
+                        <select id="filterTeam" onchange="renderFilteredTables()"><option value="">Todos os times</option></select>
+                    </div>
+                    <div class="filter-actions"><button class="btn btn-secondary" onclick="clearTableFilters()">Limpar filtros</button></div>
+                </div>
+                <div id="filteredSummary" role="status" aria-live="polite">Carregando...</div>
+                <h2>Classificação Geral — Jogos Filtrados</h2>
+                <div class="table-responsive">
+                    <table id="filteredClassificationTable">
+                        <thead><tr><th>Posição</th><th>Jogador</th><th>Pontos</th></tr></thead>
+                        <tbody><tr><td colspan="3">Carregando...</td></tr></tbody>
                     </table>
                 </div>
+                <h2 style="margin-top: 30px;">Palpites e Resultados — Jogos Filtrados</h2>
+                <div id="filteredPredictionsList"></div>
             </div>
-            <div class="modal-footer">
-                <button id="close-subject-report-modal" type="button" class="btn btn--primary">Fechar</button>
-            </div>
-        </div>
-    </div>
 
-    <!-- Modal de Sucesso -->
-    <div id="success-modal" class="modal hidden">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3>Sucesso!</h3>
-            </div>
-            <div class="modal-body">
-                <p id="success-message">Operação realizada com sucesso!</p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" id="close-modal" class="btn btn--primary">OK</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal de Perfil -->
-    <div id="profile-modal" class="modal hidden">
-        <div class="modal-content modal-content--large">
-            <div class="modal-header">
-                <h3>Perfil do Usuário</h3>
-            </div>
-            <div class="modal-body">
-                <div class="profile-info">
-                    <p><strong>Usuário:</strong> <span id="profile-username"></span></p>
+            <!-- CADASTROS (ADMIN) -->
+            <div id="admin" class="page">
+                <button class="back-btn" onclick="showPage('dashboard')">← Voltar</button>
+                <div class="page-header-bar">
+                    <h1>⚙️ Cadastros</h1>
+                    <span class="active-bolao-badge" data-bolao-badge>Bolão 2026 (Histórico)</span>
                 </div>
-                
-                <form id="password-change-form">
+
+                <div id="loginForm" class="login-container">
+                    <h2>Login</h2>
                     <div class="form-group">
-                        <label for="current-password" class="form-label">Senha Atual: *</label>
-                        <input type="password" id="current-password" class="form-control" placeholder="Digite sua senha atual" required>
+                        <label>Email</label>
+                        <input type="email" id="loginEmail" placeholder="seu@email.com">
                     </div>
-                    
                     <div class="form-group">
-                        <label for="new-password" class="form-label">Nova Senha: *</label>
-                        <input type="password" id="new-password" class="form-control" placeholder="Digite sua nova senha (mín. 6 caracteres)" required minlength="3">
+                        <label>Senha</label>
+                        <input type="password" id="loginPassword" placeholder="Sua senha">
                     </div>
-                    
-                    <div class="form-group">
-                        <label for="confirm-password" class="form-label">Confirmar Nova Senha: *</label>
-                        <input type="password" id="confirm-password" class="form-control" placeholder="Confirme sua nova senha" required>
+                    <button class="btn" style="width: 100%;" onclick="login()">Entrar</button>
+                    <div id="loginError" style="color: #f44336; margin-top: 10px; display: none;"></div>
+                </div>
+
+                <div id="adminPanel" style="display: none;">
+                    <div class="bolao-manager-card">
+                        <h3 style="margin-top: 0;">🏆 Gerenciar Edições de Bolão (Anuais)</h3>
+                        <p style="color: #4a5568; font-size: 13px; margin-bottom: 15px;">
+                            Crie um novo bolão para iniciar uma temporada zerada sem alterar os dados dos anos anteriores. Os cadastros abaixo serão salvos apenas no bolão selecionado.
+                        </p>
+                        <div class="bolao-create-row">
+                            <div class="form-group">
+                                <label for="newBolaoName">Nome do Novo Bolão</label>
+                                <input type="text" id="newBolaoName" placeholder="Ex: Bolão 2027">
+                            </div>
+                            <button class="btn" style="margin-bottom: 0;" onclick="createNewBolao()">+ Criar Novo Bolão</button>
+                        </div>
+                        <div style="margin-top: 15px;">
+                            <strong style="font-size: 13px; color: #2d3748;">Bolões disponíveis (clique para selecionar):</strong>
+                            <div id="adminBoloesList" class="bolao-list-grid"></div>
+                        </div>
                     </div>
-                    
-                    <div id="password-error" class="error-message hidden"></div>
-                    
-                    <div class="modal-footer">
-                        <button type="submit" class="btn btn--success">
-                            <span id="password-btn-text">Salvar Alterações</span>
-                            <span id="password-loader" class="hidden">Salvando...</span>
-                        </button>
-                        <button type="button" id="cancel-profile" class="btn btn--outline">Cancelar</button>
+
+                    <div class="admin-panel">
+                        <div class="admin-section">
+                            <h3>👥 Gerenciar Jogadores <small style="color:#667eea;" data-bolao-inline></small></h3>
+                            <div class="form-group">
+                                <label>Nome do Jogador</label>
+                                <input type="text" id="playerName" placeholder="Digite o nome">
+                            </div>
+                            <button class="btn" onclick="addPlayer()">Adicionar Jogador</button>
+                            <h4 style="margin-top: 20px; color: #2d3748;">Jogadores Cadastrados neste Bolão</h4>
+                            <div id="adminPlayersList" style="max-height: 300px; overflow-y: auto;"></div>
+                        </div>
+
+                        <div class="admin-section">
+                            <h3>📅 Gerenciar Semanas e Jogos <small style="color:#667eea;" data-bolao-inline></small></h3>
+                            <div class="form-group">
+                                <label>Data Inicial da Semana</label>
+                                <input type="date" id="weekStartDate">
+                            </div>
+                            <div class="form-group">
+                                <label>Data Final da Semana</label>
+                                <input type="date" id="weekEndDate">
+                            </div>
+                            <div class="form-group">
+                                <label>Quantidade de Jogos</label>
+                                <input type="number" id="gameCount" min="1" max="30" value="1" onchange="generateGameFields()">
+                            </div>
+                            <div id="gameFields"></div>
+                            <button class="btn" onclick="saveWeek()">Salvar Semana</button>
+
+                            <h4 style="margin-top: 30px; color: #2d3748;">Editar Semana Existente</h4>
+                            <select id="editWeekSelect" style="margin-bottom: 15px;">
+                                <option value="">Selecione uma semana...</option>
+                            </select>
+                            <button class="btn btn-secondary" onclick="loadWeekForEditing()">Carregar</button>
+                            <div id="editGameFields" style="margin-top: 15px;"></div>
+                            <button class="btn" id="saveEditBtn" onclick="saveWeekEdit()" style="display: none; margin-top: 15px;">Salvar Alterações</button>
+                        </div>
                     </div>
-                </form>
+
+                    <div class="admin-section" style="grid-column: 1 / -1; margin-top: 20px;">
+                        <h3>🎯 Cadastrar Palpites <small style="color:#667eea;" data-bolao-inline></small></h3>
+                        <div class="week-selector">
+                            <label style="margin: 0;">Selecione a Semana</label>
+                            <select id="predictionWeekSelect" onchange="loadPredictionWeek()" style="max-width: 300px;">
+                                <option value="">-- Escolha uma semana --</option>
+                            </select>
+                        </div>
+                        <div id="predictionInputs"></div>
+                        <button class="btn" id="savePredictionsBtn" onclick="savePredictions()" style="display: none; margin-top: 15px;">Salvar Palpites</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- Modal de Edição -->
-    <div id="edit-modal" class="modal hidden">
-        <div class="modal-content modal-content--large">
-            <div class="modal-header">
-                <h3>Editar Entrada</h3>
-            </div>
-            <div class="modal-body">
-                <form id="edit-entry-form">
-                    <input type="hidden" id="edit-entry-id">
-                    
-                    <div class="form-group">
-                        <label for="edit-subject-select" class="form-label">Assunto: *</label>
-                        <select id="edit-subject-select" class="form-control" required></select>
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="edit-process-number" class="form-label">Nº Processo/Protocolo: *</label>
-                        <input type="text" id="edit-process-number" class="form-control" required>
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="edit-contributor" class="form-label">Contribuinte:</label>
-                        <input type="text" id="edit-contributor" class="form-control">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="edit-ctm" class="form-label">CTM:</label>
-                        <input type="text" id="edit-ctm" class="form-control">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="edit-observation" class="form-label">Observação:</label>
-                        <textarea id="edit-observation" class="form-control" rows="4"></textarea>
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="edit-habite-number" class="form-label">Número do Habite-se/Alvará:</label>
-                        <input type="text" id="edit-habite-number" class="form-control">
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="edit-alvara-situation" class="form-label">Situação do Alvará de Funcionamento/Estudo de Viabilidade:</label>
-                        <select id="edit-alvara-situation" class="form-control">
-                            <option value="">-- Selecione --</option>
-                            <option value="Deferido">Deferido</option>
-                            <option value="Indeferido">Indeferido</option>
-                            <option value="Em Análise">Em Análise</option>
-                            <option value="Pendente">Pendente</option>
-                        </select>
-                    </div>
-                    
-                    <div class="modal-footer">
-                        <button type="submit" class="btn btn--success">
-                            <span id="edit-btn-text">Salvar Alterações</span>
-                            <span id="edit-loader" class="hidden">Salvando...</span>
-                        </button>
-                        <button type="button" id="cancel-edit" class="btn btn--outline">Cancelar</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
+    <script>
+        // Firebase Config
+        const firebaseConfig = {
+            apiKey: "AIzaSyCnueIIkh8laJeLQk2MFt7_gGr7nnrspDA",
+            authDomain: "bolao-dcu.firebaseapp.com",
+            databaseURL: "https://bolao-dcu-default-rtdb.firebaseio.com",
+            projectId: "bolao-dcu",
+            storageBucket: "bolao-dcu.firebasestorage.app",
+            messagingSenderId: "197456080385",
+            appId: "1:197456080385:web:97157a0dd98e353d985a00",
+            measurementId: "G-LXV6PB71N0"
+        };
 
-    <!-- Loading Overlay -->
-    <div id="loading-overlay" class="loading-overlay hidden">
-        <div class="loading-content">
-            <div class="loading-spinner"></div>
-            <p>Conectando ao Firebase...</p>
-        </div>
-    </div>
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        const auth = firebase.auth();
 
-    <script type="module" src="app.js"></script>
+        let currentUser = null;
+        let currentEditingWeek = null;
+        let currentPredictionWeek = null;
 
+        function escapeFilterHtml(value) {
+            if (value === null || value === undefined) return "";
+            const div = document.createElement("div");
+            div.textContent = String(value);
+            return div.innerHTML.replace(/"/g, "" );
+        }
+
+        // CONTROLE DE BOLÕES (2026 LEGADO + NOVOS BOLÕES ISOLADOS)
+        const LEGACY_BOLAO_ID = "legacy_2026";
+        let currentBolaoId = localStorage.getItem("selectedBolaoId") || LEGACY_BOLAO_ID;
+        let boloesCatalog = {};
+        boloesCatalog[LEGACY_BOLAO_ID] = { name: "Bolão 2026 (Histórico)", isLegacy: true, createdAt: 0 };
+
+        function getBolaoRef(subPath) {
+            if (currentBolaoId === LEGACY_BOLAO_ID) {
+                return db.ref(subPath);
+            }
+            return db.ref("boloes/" + currentBolaoId + "/" + subPath);
+        }
+
+        const activeListeners = [];
+        function trackListener(ref, eventType, callback, errorCallback) {
+            ref.on(eventType, callback, errorCallback);
+            activeListeners.push({ ref: ref, eventType: eventType, callback: callback });
+        }
+
+        function clearActiveBolaoListeners() {
+            while (activeListeners.length > 0) {
+                const item = activeListeners.pop();
+                item.ref.off(item.eventType, item.callback);
+            }
+        }
+
+        function initBoloesCatalog() {
+            db.ref("boloes_meta").on("value", function(snapshot) {
+                const remoteMeta = snapshot.val() || {};
+                boloesCatalog = {};
+                boloesCatalog[LEGACY_BOLAO_ID] = { name: "Bolão 2026 (Histórico)", isLegacy: true, createdAt: 0 };
+
+                Object.entries(remoteMeta).forEach(function(entry) {
+                    const id = entry[0];
+                    const data = entry[1];
+                    boloesCatalog[id] = {
+                        name: data.name || id,
+                        isLegacy: false,
+                        createdAt: data.createdAt || 1
+                    };
+                });
+
+                if (!boloesCatalog[currentBolaoId]) {
+                    currentBolaoId = LEGACY_BOLAO_ID;
+                    localStorage.setItem("selectedBolaoId", currentBolaoId);
+                }
+
+                renderBolaoSelectors();
+                updateBolaoBadges();
+            }, function(error) {
+                console.warn("Aviso ao ler boloes_meta:", error.message);
+                renderBolaoSelectors();
+                updateBolaoBadges();
+            });
+        }
+
+        function renderBolaoSelectors() {
+            const sortedBoloes = Object.entries(boloesCatalog).sort(function(a, b) {
+                return (a[1].createdAt || 0) - (b[1].createdAt || 0);
+            });
+
+            const optionsHtml = sortedBoloes.map(function(entry) {
+                const id = entry[0];
+                const info = entry[1];
+                const sel = id === currentBolaoId ? "selected" : "";
+                return "<option value=\"" + escapeFilterHtml(id) + "\" " + sel + ">" + escapeFilterHtml(info.name) + "</option>";
+            }).join("");
+
+            const globalSelect = document.getElementById("globalBolaoSelect");
+            const dashSelect = document.getElementById("dashboardBolaoSelect");
+            if (globalSelect) globalSelect.innerHTML = optionsHtml;
+            if (dashSelect) dashSelect.innerHTML = optionsHtml;
+
+            const adminList = document.getElementById("adminBoloesList");
+            if (adminList) {
+                adminList.innerHTML = sortedBoloes.map(function(entry) {
+                    const id = entry[0];
+                    const info = entry[1];
+                    const isSelected = id === currentBolaoId;
+                    const chipClass = isSelected ? "bolao-chip selected" : "bolao-chip";
+                    const icon = isSelected ? "✅" : "📁";
+                    let actions = "";
+                    if (!info.isLegacy) {
+                        actions =
+                            "<button class=\"btn btn-secondary btn-small\" style=\"margin:0; padding:3px 7px;\" title=\"Renomear\" onclick=\"renameBolao('" + id + "')\">✏️</button>" +
+                            "<button class=\"btn btn-danger btn-small\" style=\"margin:0; padding:3px 7px;\" title=\"Excluir bolão\" onclick=\"deleteBolao('" + id + "')\">🗑️</button>";
+                    }
+                    return (
+                        "<div class=\"" + chipClass + "\">" +
+                            "<span style=\"cursor:pointer;\" onclick=\"selectBolao('" + id + "')\">" + icon + " " + escapeFilterHtml(info.name) + "</span>" +
+                            actions +
+                        "</div>"
+                    );
+                }).join("");
+            }
+        }
+
+        function updateBolaoBadges() {
+            const bolaoName = (boloesCatalog[currentBolaoId] && boloesCatalog[currentBolaoId].name) || "Bolão 2026 (Histórico)";
+            const dashTitle = document.getElementById("dashboardTitle");
+            if (dashTitle) dashTitle.textContent = "🏆 " + bolaoName;
+
+            document.querySelectorAll("[data-bolao-badge]").forEach(function(el) {
+                el.textContent = bolaoName;
+            });
+
+            document.querySelectorAll("[data-bolao-inline]").forEach(function(el) {
+                el.textContent = "(" + bolaoName + ")";
+            });
+        }
+
+        function selectBolao(bolaoId) {
+            if (!boloesCatalog[bolaoId]) return;
+            currentBolaoId = bolaoId;
+            localStorage.setItem("selectedBolaoId", bolaoId);
+
+            currentEditingWeek = null;
+            currentPredictionWeek = null;
+            document.getElementById("editGameFields").innerHTML = "";
+            document.getElementById("saveEditBtn").style.display = "none";
+            document.getElementById("predictionInputs").innerHTML = "";
+            document.getElementById("savePredictionsBtn").style.display = "none";
+            document.getElementById("gameFields").innerHTML = "";
+            document.getElementById("gameCount").value = 1;
+
+            tableFiltersPlayers = null;
+            tableFiltersWeeks = null;
+            excludedFilterCompetitions.clear();
+            ["filterStartDate", "filterEndDate", "filterTeam"].forEach(function(id) {
+                const el = document.getElementById(id);
+                if (el) el.value = "";
+            });
+
+            renderBolaoSelectors();
+            updateBolaoBadges();
+            loadAllData();
+        }
+
+        function createNewBolao() {
+            if (!currentUser) {
+                alert("Faça login para criar um novo bolão.");
+                return;
+            }
+            const nameInput = document.getElementById("newBolaoName");
+            const name = nameInput.value.trim();
+
+            if (!name) {
+                alert("Digite o nome do novo bolão (ex: Bolão 2027).");
+                return;
+            }
+
+            const newRef = db.ref("boloes_meta").push();
+            const newId = newRef.key;
+
+            newRef.set({
+                name: name,
+                createdAt: Date.now()
+            }).then(function() {
+                nameInput.value = "";
+                alert("\"" + name + "\" criado com sucesso! Tudo zerado e pronto para começar.");
+                selectBolao(newId);
+            }).catch(function(error) {
+                alert("Erro ao criar bolão: " + error.message);
+            });
+        }
+
+        function renameBolao(bolaoId) {
+            if (!currentUser || bolaoId === LEGACY_BOLAO_ID) return;
+            const currentName = (boloesCatalog[bolaoId] && boloesCatalog[bolaoId].name) || "";
+            const newName = prompt("Novo nome para este bolão:", currentName);
+            if (!newName || !newName.trim() || newName.trim() === currentName) return;
+
+            db.ref("boloes_meta/" + bolaoId).update({ name: newName.trim() })
+                .then(function() {
+                    updateBolaoBadges();
+                })
+                .catch(function(error) {
+                    alert("Erro ao renomear: " + error.message);
+                });
+        }
+
+        function deleteBolao(bolaoId) {
+            if (!currentUser || bolaoId === LEGACY_BOLAO_ID) return;
+            const bolaoName = (boloesCatalog[bolaoId] && boloesCatalog[bolaoId].name) || "este bolão";
+            if (!confirm("ATENÇÃO: Deseja excluir permanentemente \"" + bolaoName + "\" e todos os seus jogadores, semanas e palpites?")) {
+                return;
+            }
+
+            Promise.all([
+                db.ref("boloes_meta/" + bolaoId).remove(),
+                db.ref("boloes/" + bolaoId).remove()
+            ]).then(function() {
+                if (currentBolaoId === bolaoId) {
+                    selectBolao(LEGACY_BOLAO_ID);
+                }
+                alert("Bolão excluído com sucesso.");
+            }).catch(function(error) {
+                alert("Erro ao excluir: " + error.message);
+            });
+        }
+
+        // AUTH STATE
+        auth.onAuthStateChanged(function(user) {
+            currentUser = user;
+            updateUserInfo();
+            loadAllData();
+        });
+
+        function updateUserInfo() {
+            const userInfo = document.getElementById("userInfo");
+            const logoutBtn = document.getElementById("logoutBtn");
+            const loginForm = document.getElementById("loginForm");
+            const adminPanel = document.getElementById("adminPanel");
+
+            if (currentUser) {
+                userInfo.textContent = "Olá, " + currentUser.email.split("@")[0];
+                userInfo.classList.add("logged-in");
+                logoutBtn.style.display = "block";
+                loginForm.style.display = "none";
+                adminPanel.style.display = "block";
+            } else {
+                userInfo.textContent = "Não autenticado";
+                userInfo.classList.remove("logged-in");
+                logoutBtn.style.display = "none";
+                loginForm.style.display = "block";
+                adminPanel.style.display = "none";
+            }
+        }
+
+        function login() {
+            const email = document.getElementById("loginEmail").value;
+            const password = document.getElementById("loginPassword").value;
+            const errorDiv = document.getElementById("loginError");
+
+            if (!email || !password) {
+                errorDiv.textContent = "Preencha email e senha";
+                errorDiv.style.display = "block";
+                return;
+            }
+
+            auth.signInWithEmailAndPassword(email, password)
+                .then(function() {
+                    errorDiv.style.display = "none";
+                    document.getElementById("loginEmail").value = "";
+                    document.getElementById("loginPassword").value = "";
+                })
+                .catch(function(error) {
+                    errorDiv.textContent = "Erro: " + error.message;
+                    errorDiv.style.display = "block";
+                });
+        }
+
+        function logout() {
+            auth.signOut();
+        }
+
+        function showPage(pageName, btnElement) {
+            document.querySelectorAll(".page").forEach(function(page) {
+                page.classList.remove("active");
+            });
+            document.getElementById(pageName).classList.add("active");
+            document.querySelectorAll(".sidebar-btn").forEach(function(btn) {
+                btn.classList.remove("active");
+            });
+
+            if (btnElement) {
+                btnElement.classList.add("active");
+            } else {
+                const targetBtn = document.querySelector(".sidebar-btn[onclick*=\"" + pageName + "\"]");
+                if (targetBtn) targetBtn.classList.add("active");
+            }
+
+            if (pageName === "dashboard") loadDashboard();
+            if (pageName === "players") loadPlayers();
+            if (pageName === "predictions") loadPredictionsList();
+            if (pageName === "statistics") loadStatistics();
+            if (pageName === "tableFilters") loadTableFilters();
+        }
+
+        function loadAllData() {
+            clearActiveBolaoListeners();
+            loadDashboard();
+            loadPlayers();
+            loadAdminPlayersList();
+            loadEditWeekSelect();
+            loadPredictionWeekSelect();
+
+            if (document.getElementById("predictions").classList.contains("active")) loadPredictionsList();
+            if (document.getElementById("statistics").classList.contains("active")) loadStatistics();
+            if (document.getElementById("tableFilters").classList.contains("active")) loadTableFilters();
+        }
+
+        // DASHBOARD
+        function loadDashboard() {
+            trackListener(getBolaoRef("players"), "value", function(snapshot) {
+                const players = snapshot.val();
+                const playersList = Object.entries(players || {}).map(function(entry) {
+                    return Object.assign({ id: entry[0] }, entry[1]);
+                });
+
+                getBolaoRef("weeks").once("value").then(function(weeksSnapshot) {
+                    const weeks = weeksSnapshot.val();
+                    const classificationData = calculateClassification(playersList, weeks);
+                    displayClassification(classificationData);
+                });
+            });
+
+            trackListener(getBolaoRef("weeks"), "value", function(weeksSnapshot) {
+                const weeks = weeksSnapshot.val();
+                getBolaoRef("players").once("value").then(function(snapshot) {
+                    const players = snapshot.val();
+                    const playersList = Object.entries(players || {}).map(function(entry) {
+                        return Object.assign({ id: entry[0] }, entry[1]);
+                    });
+                    const classificationData = calculateClassification(playersList, weeks);
+                    displayClassification(classificationData);
+                });
+            });
+        }
+
+        function calculateClassification(playersList, weeks) {
+            const weeksArray = Object.values(weeks || {});
+
+            const classification = playersList.map(function(player) {
+                let correctPredictions = 0;
+                let totalPredictions = 0;
+                let points = 0;
+
+                weeksArray.forEach(function(week) {
+                    (week.games || []).forEach(function(game) {
+                        const weight = game.weight || 1;
+
+                        if (game.result && game.predictions && game.predictions[player.id]) {
+                            totalPredictions++;
+                            const pred = game.predictions[player.id];
+                            if (pred.homeGoals === game.result.homeGoals && pred.awayGoals === game.result.awayGoals) {
+                                correctPredictions++;
+                                points += weight;
+                            }
+                        }
+                    });
+                });
+
+                return Object.assign({}, player, {
+                    points: points,
+                    correctPredictions: correctPredictions,
+                    totalPredictions: totalPredictions
+                });
+            }).sort(function(a, b) {
+                return b.points - a.points;
+            });
+
+            return classification;
+        }
+
+        function displayClassification(classificationData) {
+            const tbody = document.querySelector("#classificationTable tbody");
+            if (!classificationData.length) {
+                tbody.innerHTML = "<tr><td colspan=\"3\" style=\"text-align: center; color: #718096;\">Nenhum jogador cadastrado neste bolão.</td></tr>";
+                return;
+            }
+
+            let position = 1;
+            tbody.innerHTML = classificationData.map(function(player, idx) {
+                if (idx > 0 && player.points !== classificationData[idx - 1].points) {
+                    position = idx + 1;
+                }
+                return "<tr>" +
+                    "<td><strong>" + position + "</strong></td>" +
+                    "<td>" + escapeFilterHtml(player.name) + "</td>" +
+                    "<td><strong>" + player.points + "</strong></td>" +
+                "</tr>";
+            }).join("");
+        }
+
+        // PLAYERS
+        function loadPlayers() {
+            trackListener(getBolaoRef("players"), "value", function(snapshot) {
+                const players = snapshot.val();
+                const playersList = document.getElementById("playersList");
+
+                if (!Object.keys(players || {}).length) {
+                    playersList.innerHTML = "<div class=\"empty-message\">Nenhum jogador cadastrado neste bolão.</div>";
+                    return;
+                }
+
+                playersList.innerHTML = Object.entries(players || {}).map(function(entry) {
+                    const data = entry[1];
+                    return "<div class=\"list-item\">" +
+                        "<span>" + escapeFilterHtml(data.name) + "</span>" +
+                        "<span class=\"badge\">" + escapeFilterHtml(data.name) + "</span>" +
+                    "</div>";
+                }).join("");
+            });
+        }
+
+        function addPlayer() {
+            const playerName = document.getElementById("playerName").value.trim();
+
+            if (!playerName) {
+                alert("Digite um nome de jogador");
+                return;
+            }
+
+            const newPlayerRef = getBolaoRef("players").push();
+            newPlayerRef.set({
+                name: playerName
+            }).then(function() {
+                document.getElementById("playerName").value = "";
+            }).catch(function(error) {
+                alert("Erro ao adicionar jogador: " + error.message);
+            });
+        }
+
+        function loadAdminPlayersList() {
+            trackListener(getBolaoRef("players"), "value", function(snapshot) {
+                const players = snapshot.val();
+                const adminPlayersList = document.getElementById("adminPlayersList");
+
+                if (!Object.keys(players || {}).length) {
+                    adminPlayersList.innerHTML = "<div class=\"empty-message\">Nenhum jogador cadastrado neste bolão.</div>";
+                    return;
+                }
+
+                adminPlayersList.innerHTML = Object.entries(players || {}).map(function(entry) {
+                    const key = entry[0];
+                    const data = entry[1];
+                    return "<div class=\"list-item\">" +
+                        "<span>" + escapeFilterHtml(data.name) + "</span>" +
+                        "<button class=\"btn btn-danger btn-small\" onclick=\"deletePlayer('" + key + "')\">Deletar</button>" +
+                    "</div>";
+                }).join("");
+            });
+        }
+
+        function deletePlayer(playerId) {
+            if (confirm("Tem certeza que deseja deletar este jogador deste bolão?")) {
+                getBolaoRef("players/" + playerId).remove()
+                    .catch(function(error) {
+                        alert("Erro ao deletar jogador: " + error.message);
+                    });
+            }
+        }
+
+        // GAMES/WEEKS
+        function generateGameFields() {
+            const count = parseInt(document.getElementById("gameCount").value);
+            const gameFields = document.getElementById("gameFields");
+            let html = "";
+
+            for (let i = 0; i < count; i++) {
+                html += "<div class=\"game-row\" style=\"display:flex; flex-direction:column; gap:15px; padding:15px; background:#f8f9fa; border-radius:6px; margin-bottom:15px;\">" +
+                    "<div style=\"display:flex; gap:10px; align-items:center;\">" +
+                        "<span style=\"font-weight:600; color:#2d3748;\">Jogo " + (i + 1) + "</span>" +
+                    "</div>" +
+                    "<div style=\"display:grid; grid-template-columns: 1fr 1fr; gap:10px;\">" +
+                        "<div><label>Time Mandante</label><input type=\"text\" class=\"homeTeam\" placeholder=\"Ex: Flamengo\"></div>" +
+                        "<div><label>Time Visitante</label><input type=\"text\" class=\"awayTeam\" placeholder=\"Ex: São Paulo\"></div>" +
+                    "</div>" +
+                    "<div style=\"display:grid; grid-template-columns: 1fr 1fr; gap:10px;\">" +
+                        "<div><label>Data do Confronto</label><input type=\"date\" class=\"gameDate\"></div>" +
+                        "<div><label>Competição</label><select class=\"competition\">" +
+                            "<option value=\"\">Selecione...</option>" +
+                            "<option value=\"Série A\">Série A</option>" +
+                            "<option value=\"Estadual\">Estadual</option>" +
+                            "<option value=\"Copa do Brasil\">Copa do Brasil</option>" +
+                            "<option value=\"Libertadores\">Libertadores</option>" +
+                            "<option value=\"Sul Americana\">Sul Americana</option>" +
+                            "<option value=\"Amistoso\">Amistoso</option>" +
+                            "<option value=\"Outro\">Outro</option>" +
+                        "</select></div>" +
+                    "</div>" +
+                    "<div style=\"display:grid; grid-template-columns: 1fr 1fr; gap:10px;\">" +
+                        "<div><label>Peso do Jogo</label><select class=\"gameWeight\">" +
+                            "<option value=\"1\" selected>Peso 1 (normal)</option>" +
+                            "<option value=\"2\">Peso 2 (vale 2 pontos)</option>" +
+                        "</select></div>" +
+                    "</div>" +
+                "</div>";
+            }
+
+            gameFields.innerHTML = html;
+        }
+
+        function saveWeek() {
+            const startDate = document.getElementById("weekStartDate").value;
+            const endDate = document.getElementById("weekEndDate").value;
+
+            if (!startDate || !endDate) {
+                alert("Selecione as datas da semana");
+                return;
+            }
+
+            const gameInputs = document.querySelectorAll(".homeTeam");
+            const games = [];
+
+            gameInputs.forEach(function(input, idx) {
+                const homeTeam = input.value.trim();
+                const awayTeam = document.querySelectorAll(".awayTeam")[idx].value.trim();
+                const gameDate = document.querySelectorAll(".gameDate")[idx].value;
+                const competition = document.querySelectorAll(".competition")[idx].value;
+                const weight = parseInt(document.querySelectorAll(".gameWeight")[idx].value) || 1;
+
+                if (homeTeam && awayTeam && gameDate && competition) {
+                    games.push({
+                        homeTeam: homeTeam,
+                        awayTeam: awayTeam,
+                        gameDate: gameDate,
+                        competition: competition,
+                        weight: weight,
+                        predictions: {},
+                        result: null
+                    });
+                }
+            });
+
+            if (games.length === 0) {
+                alert("Adicione pelo menos um jogo com todas as informações");
+                return;
+            }
+
+            getBolaoRef("weeks").once("value").then(function(snapshot) {
+                const weeks = snapshot.val();
+                const weekNumber = Object.keys(weeks || {}).length + 1;
+
+                getBolaoRef("weeks").push({
+                    weekNumber: weekNumber,
+                    startDate: startDate,
+                    endDate: endDate,
+                    games: games
+                }).then(function() {
+                    alert("Semana " + weekNumber + " salva com sucesso!");
+                    document.getElementById("weekStartDate").value = "";
+                    document.getElementById("weekEndDate").value = "";
+                    document.getElementById("gameCount").value = 1;
+                    document.getElementById("gameFields").innerHTML = "";
+                }).catch(function(error) {
+                    alert("Erro ao salvar semana: " + error.message);
+                });
+            });
+        }
+
+        function loadEditWeekSelect() {
+            trackListener(getBolaoRef("weeks"), "value", function(snapshot) {
+                const weeks = snapshot.val();
+                const select = document.getElementById("editWeekSelect");
+                select.innerHTML = "<option value=\"\">Selecione uma semana...</option>";
+
+                const weeksArray = Object.entries(weeks || {}).sort(function(a, b) {
+                    return a[1].weekNumber - b[1].weekNumber;
+                });
+
+                weeksArray.forEach(function(entry) {
+                    const key = entry[0];
+                    const week = entry[1];
+                    const option = document.createElement("option");
+                    option.value = key;
+                    option.textContent = "Semana " + week.weekNumber + " - " + week.startDate + " a " + week.endDate;
+                    select.appendChild(option);
+                });
+            });
+        }
+
+        function loadWeekForEditing() {
+            const weekId = document.getElementById("editWeekSelect").value;
+
+            if (!weekId) {
+                alert("Selecione uma semana");
+                return;
+            }
+
+            currentEditingWeek = weekId;
+
+            getBolaoRef("weeks/" + weekId).once("value").then(function(snapshot) {
+                const week = snapshot.val();
+                if (!week) return;
+                let html = "";
+
+                (week.games || []).forEach(function(game) {
+                    const weight = game.weight || 1;
+                    const homeRes = game.result ? game.result.homeGoals : "";
+                    const awayRes = game.result ? game.result.awayGoals : "";
+
+                    html += "<div class=\"game-row\" style=\"display:flex; flex-direction:column; gap:12px; padding:15px; background:#f8f9fa; border-radius:6px; margin-bottom:15px; border-left: 4px solid #667eea;\">" +
+                        "<div style=\"display:grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap:10px; align-items:end;\">" +
+                            "<div><label>Time Mandante</label><input type=\"text\" class=\"editHomeTeam\" value=\"" + escapeFilterHtml(game.homeTeam) + "\"></div>" +
+                            "<div><label>Time Visitante</label><input type=\"text\" class=\"editAwayTeam\" value=\"" + escapeFilterHtml(game.awayTeam) + "\"></div>" +
+                            "<div><label>Data</label><input type=\"date\" class=\"editGameDate\" value=\"" + escapeFilterHtml(game.gameDate) + "\"></div>" +
+                            "<div><label>Competição</label><select class=\"editCompetition\">" +
+                                "<option value=\"Série A\" " + (game.competition === "Série A" ? "selected" : "") + ">Série A</option>" +
+                                "<option value=\"Estadual\" " + (game.competition === "Estadual" ? "selected" : "") + ">Estadual</option>" +
+                                "<option value=\"Copa do Brasil\" " + (game.competition === "Copa do Brasil" ? "selected" : "") + ">Copa do Brasil</option>" +
+                                "<option value=\"Libertadores\" " + (game.competition === "Libertadores" ? "selected" : "") + ">Libertadores</option>" +
+                                "<option value=\"Sul Americana\" " + (game.competition === "Sul Americana" ? "selected" : "") + ">Sul Americana</option>" +
+                                "<option value=\"Amistoso\" " + (game.competition === "Amistoso" ? "selected" : "") + ">Amistoso</option>" +
+                                "<option value=\"Outro\" " + (game.competition === "Outro" ? "selected" : "") + ">Outro</option>" +
+                            "</select></div>" +
+                        "</div>" +
+                        "<div style=\"display:grid; grid-template-columns: 1fr 1fr; gap:15px; align-items:center;\">" +
+                            "<div><label>Peso do Jogo</label><select class=\"editGameWeight\">" +
+                                "<option value=\"1\" " + (weight === 1 ? "selected" : "") + ">Peso 1 (normal)</option>" +
+                                "<option value=\"2\" " + (weight === 2 ? "selected" : "") + ">Peso 2 (vale 2 pontos)</option>" +
+                            "</select></div>" +
+                            "<div><label>Resultado Final (Placar)</label>" +
+                                "<div style=\"display:flex; gap:8px; align-items:center;\">" +
+                                    "<input type=\"number\" class=\"editResultHome\" value=\"" + homeRes + "\" placeholder=\"0\">" +
+                                    "<span style=\"padding:0 4px; font-weight: bold; color:#2d3748; font-size: 16px;\">x</span>" +
+                                    "<input type=\"number\" class=\"editResultAway\" value=\"" + awayRes + "\" placeholder=\"0\">" +
+                                "</div>" +
+                            "</div>" +
+                        "</div>" +
+                    "</div>";
+                });
+
+                document.getElementById("editGameFields").innerHTML = html;
+                document.getElementById("saveEditBtn").style.display = "inline-block";
+            });
+        }
+
+        function saveWeekEdit() {
+            const homeTeams = Array.from(document.querySelectorAll(".editHomeTeam")).map(function(el) { return el.value; });
+            const awayTeams = Array.from(document.querySelectorAll(".editAwayTeam")).map(function(el) { return el.value; });
+            const gameDates = Array.from(document.querySelectorAll(".editGameDate")).map(function(el) { return el.value; });
+            const competitions = Array.from(document.querySelectorAll(".editCompetition")).map(function(el) { return el.value; });
+            const weights = Array.from(document.querySelectorAll(".editGameWeight")).map(function(el) { return parseInt(el.value) || 1; });
+            const resultHomes = Array.from(document.querySelectorAll(".editResultHome")).map(function(el) { return el.value; });
+            const resultAways = Array.from(document.querySelectorAll(".editResultAway")).map(function(el) { return el.value; });
+
+            getBolaoRef("weeks/" + currentEditingWeek).once("value").then(function(snapshot) {
+                const week = snapshot.val();
+
+                const updatedGames = week.games.map(function(game, idx) {
+                    return {
+                        homeTeam: homeTeams[idx],
+                        awayTeam: awayTeams[idx],
+                        gameDate: gameDates[idx],
+                        competition: competitions[idx],
+                        weight: weights[idx] || game.weight || 1,
+                        predictions: game.predictions || {},
+                        result: (resultHomes[idx] !== "" && resultAways[idx] !== "")
+                            ? {
+                                homeGoals: parseInt(resultHomes[idx]),
+                                awayGoals: parseInt(resultAways[idx])
+                            }
+                            : null
+                    };
+                });
+
+                getBolaoRef("weeks/" + currentEditingWeek).update({ games: updatedGames })
+                    .then(function() {
+                        alert("Semana atualizada com sucesso!");
+                        document.getElementById("editGameFields").innerHTML = "";
+                        document.getElementById("saveEditBtn").style.display = "none";
+                        loadPredictionsList();
+                    })
+                    .catch(function(error) {
+                        alert("Erro ao atualizar: " + error.message);
+                    });
+            });
+        }
+
+        // PREDICTIONS
+        function loadPredictionWeekSelect() {
+            trackListener(getBolaoRef("weeks"), "value", function(snapshot) {
+                const weeks = snapshot.val();
+                const select = document.getElementById("predictionWeekSelect");
+                select.innerHTML = "<option value=\"\">-- Escolha uma semana --</option>";
+
+                const weeksArray = Object.entries(weeks || {}).sort(function(a, b) {
+                    return a[1].weekNumber - b[1].weekNumber;
+                });
+
+                weeksArray.forEach(function(entry) {
+                    const key = entry[0];
+                    const week = entry[1];
+                    const option = document.createElement("option");
+                    option.value = key;
+                    option.textContent = "Semana " + week.weekNumber + " - " + week.startDate + " a " + week.endDate;
+                    select.appendChild(option);
+                });
+            });
+        }
+
+        function loadPredictionWeek() {
+            const weekId = document.getElementById("predictionWeekSelect").value;
+
+            if (!weekId) {
+                document.getElementById("predictionInputs").innerHTML = "";
+                document.getElementById("savePredictionsBtn").style.display = "none";
+                return;
+            }
+
+            currentPredictionWeek = weekId;
+
+            getBolaoRef("weeks/" + weekId).once("value").then(function(snapshot) {
+                const week = snapshot.val();
+                if (!week) return;
+
+                getBolaoRef("players").once("value").then(function(playersSnapshot) {
+                    const players = playersSnapshot.val();
+                    const playersList = Object.entries(players || {});
+                    const games = week.games || [];
+
+                    if (!playersList.length || !games.length) {
+                        document.getElementById("predictionInputs").innerHTML = "<div class=\"empty-message\">Cadastre jogadores e jogos neste bolão primeiro.</div>";
+                        document.getElementById("savePredictionsBtn").style.display = "none";
+                        return;
+                    }
+
+                    let html = "<div class=\"table-responsive\"><table><thead><tr>";
+                    html += "<th style=\"position: sticky; left: 0; z-index: 2; min-width: 140px;\">Jogador</th>";
+
+                    games.forEach(function(game, idx) {
+                        const weightBadge = game.weight > 1 ? "<span style=\"background:#ffd700; color:#000; font-size:10px; padding:2px 6px; border-radius:10px; font-weight:bold;\">Peso 2</span>" : "";
+                        html += "<th style=\"text-align: center; min-width: 150px; font-size: 13px;\">" +
+                            "<div style=\"font-size: 11px; opacity: 0.85;\">Jogo " + (idx + 1) + "</div>" +
+                            "<div style=\"font-weight: 700;\">" + escapeFilterHtml(game.homeTeam) + " x " + escapeFilterHtml(game.awayTeam) + "</div>" +
+                            weightBadge +
+                        "</th>";
+                    });
+                    html += "</tr></thead><tbody>";
+
+                    playersList.forEach(function(entry) {
+                        const playerId = entry[0];
+                        const player = entry[1];
+                        html += "<tr>";
+                        html += "<td style=\"position: sticky; left: 0; background: #fff; font-weight: 600; border-right: 2px solid #edf2f7; z-index: 1;\">" + escapeFilterHtml(player.name) + "</td>";
+
+                        games.forEach(function(game, gameIdx) {
+                            const pred = game.predictions && game.predictions[playerId];
+                            const homeGoals = (pred && pred.homeGoals !== undefined && pred.homeGoals !== null) ? pred.homeGoals : "";
+                            const awayGoals = (pred && pred.awayGoals !== undefined && pred.awayGoals !== null) ? pred.awayGoals : "";
+
+                            html += "<td style=\"text-align: center; vertical-align: middle;\">" +
+                                "<div style=\"display: flex; gap: 4px; justify-content: center; align-items: center;\">" +
+                                    "<div style=\"display:flex; flex-direction:column; align-items:center;\">" +
+                                        "<span style=\"font-size: 10px; color: #718096; max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;\">" + escapeFilterHtml(game.homeTeam) + "</span>" +
+                                        "<input type=\"number\" class=\"predInput\" data-game=\"" + gameIdx + "\" data-player=\"" + playerId + "\" data-type=\"home\" value=\"" + homeGoals + "\" placeholder=\"0\" style=\"width: 48px; text-align: center; font-size: 14px; font-weight: bold; padding: 6px;\">" +
+                                    "</div>" +
+                                    "<span style=\"font-weight: bold; margin-top: 10px; color: #a0aec0;\">x</span>" +
+                                    "<div style=\"display:flex; flex-direction:column; align-items:center;\">" +
+                                        "<span style=\"font-size: 10px; color: #718096; max-width: 50px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;\">" + escapeFilterHtml(game.awayTeam) + "</span>" +
+                                        "<input type=\"number\" class=\"predInput\" data-game=\"" + gameIdx + "\" data-player=\"" + playerId + "\" data-type=\"away\" value=\"" + awayGoals + "\" placeholder=\"0\" style=\"width: 48px; text-align: center; font-size: 14px; font-weight: bold; padding: 6px;\">" +
+                                    "</div>" +
+                                "</div>" +
+                            "</td>";
+                        });
+
+                        html += "</tr>";
+                    });
+
+                    html += "</tbody></table></div>";
+
+                    document.getElementById("predictionInputs").innerHTML = html;
+                    document.getElementById("savePredictionsBtn").style.display = "inline-block";
+                });
+            });
+        }
+
+        function savePredictions() {
+            if (!currentPredictionWeek) {
+                alert("Selecione uma semana");
+                return;
+            }
+
+            getBolaoRef("weeks/" + currentPredictionWeek).once("value").then(function(snapshot) {
+                const week = snapshot.val();
+                const inputs = document.querySelectorAll(".predInput");
+                const predictionsMap = {};
+
+                inputs.forEach(function(input) {
+                    const gameIdx = parseInt(input.dataset.game);
+                    const playerId = input.dataset.player;
+                    const type = input.dataset.type;
+                    const value = input.value !== "" ? parseInt(input.value) : null;
+
+                    if (!predictionsMap[gameIdx]) predictionsMap[gameIdx] = {};
+                    if (!predictionsMap[gameIdx][playerId]) predictionsMap[gameIdx][playerId] = {};
+
+                    if (type === "home") {
+                        predictionsMap[gameIdx][playerId].homeGoals = value;
+                    } else {
+                        predictionsMap[gameIdx][playerId].awayGoals = value;
+                    }
+                });
+
+                const updatedGames = week.games.map(function(game, idx) {
+                    return Object.assign({}, game, {
+                        predictions: predictionsMap[idx] || game.predictions || {}
+                    });
+                });
+
+                getBolaoRef("weeks/" + currentPredictionWeek).update({ games: updatedGames })
+                    .then(function() {
+                        alert("Palpites salvos com sucesso!");
+                        loadPredictionsList();
+                    })
+                    .catch(function(error) {
+                        alert("Erro ao salvar palpites: " + error.message);
+                    });
+            });
+        }
+
+        function loadPredictionsList() {
+            const predictionsList = document.getElementById("predictionsList");
+
+            getBolaoRef("weeks").once("value").then(function(weeksSnapshot) {
+                getBolaoRef("players").once("value").then(function(playersSnapshot) {
+                    const weeks = weeksSnapshot.val();
+                    const players = playersSnapshot.val();
+                    let html = "";
+
+                    const weeksArray = Object.values(weeks || {}).sort(function(a, b) {
+                        return b.weekNumber - a.weekNumber;
+                    });
+
+                    weeksArray.forEach(function(week) {
+                        html += "<h3>Semana " + week.weekNumber + " - " + week.startDate + " a " + week.endDate + "</h3>";
+                        html += "<div class=\"table-responsive\"><table class=\"predictions-table\">";
+                        html += "<thead><tr><th>Jogo</th><th>Resultado</th>" + Object.entries(players || {}).map(function(entry) {
+                            return "<th>" + escapeFilterHtml(entry[1].name) + "</th>";
+                        }).join("") + "</tr></thead>";
+                        html += "<tbody>";
+
+                        (week.games || []).forEach(function(game) {
+                            html += "<tr>";
+                            html += "<td><strong>" + escapeFilterHtml(game.homeTeam) + " x " + escapeFilterHtml(game.awayTeam) + "</strong><br><small style=\"color:#718096;\">" + escapeFilterHtml(game.gameDate) + " " + (game.weight > 1 ? "(Peso 2)" : "") + "</small></td>";
+                            html += "<td>" + (game.result ? "<strong>" + game.result.homeGoals + " x " + game.result.awayGoals + "</strong>" : "<span style=\"color:#a0aec0;\">Pendente</span>") + "</td>";
+
+                            Object.entries(players || {}).forEach(function(entry) {
+                                const playerId = entry[0];
+                                const pred = game.predictions && game.predictions[playerId];
+                                const hasPred = pred && pred.homeGoals !== null && pred.homeGoals !== undefined && pred.awayGoals !== null && pred.awayGoals !== undefined;
+                                const isCorrect = game.result && hasPred &&
+                                    pred.homeGoals === game.result.homeGoals &&
+                                    pred.awayGoals === game.result.awayGoals;
+
+                                html += "<td class=\"" + (isCorrect ? "correct" : "") + "\">" + (hasPred ? pred.homeGoals + "x" + pred.awayGoals : "-") + "</td>";
+                            });
+
+                            html += "</tr>";
+                        });
+
+                        html += "</tbody></table></div>";
+                    });
+
+                    predictionsList.innerHTML = html || "<div class=\"empty-message\">Nenhuma semana cadastrada neste bolão.</div>";
+                });
+            });
+        }
+
+        // STATISTICS
+        function loadStatistics() {
+            getBolaoRef("weeks").once("value").then(function(weeksSnapshot) {
+                getBolaoRef("players").once("value").then(function(playersSnapshot) {
+                    const weeks = weeksSnapshot.val();
+                    const players = playersSnapshot.val();
+
+                    if (!players || !Object.keys(players).length) {
+                        document.getElementById("statisticsContent").innerHTML = "<div class=\"empty-message\">Nenhum dado cadastrado neste bolão para gerar estatísticas.</div>";
+                        return;
+                    }
+
+                    const weeksArray = Object.values(weeks || {}).sort(function(a, b) {
+                        return a.weekNumber - b.weekNumber;
+                    });
+                    const stats = {};
+
+                    Object.entries(players || {}).forEach(function(entry) {
+                        const playerId = entry[0];
+                        const player = entry[1];
+                        let exactMatches = 0;
+                        let exactMatchCount = 0;
+                        let exactPoints = 0;
+
+                        let partialMatches = 0;
+                        let partialMatchCount = 0;
+
+                        let resultMatches = 0;
+                        let resultMatchCount = 0;
+
+                        weeksArray.forEach(function(week) {
+                            (week.games || []).forEach(function(game) {
+                                const weight = game.weight || 1;
+
+                                if (game.result && game.predictions && game.predictions[playerId]) {
+                                    const pred = game.predictions[playerId];
+
+                                    if (pred.homeGoals !== null && pred.homeGoals !== undefined && pred.awayGoals !== null && pred.awayGoals !== undefined) {
+                                        exactMatchCount++;
+                                        if (pred.homeGoals === game.result.homeGoals && pred.awayGoals === game.result.awayGoals) {
+                                            exactMatches++;
+                                            exactPoints += weight;
+                                        }
+
+                                        partialMatchCount += 2;
+                                        if (pred.homeGoals === game.result.homeGoals) {
+                                            partialMatches++;
+                                        }
+                                        if (pred.awayGoals === game.result.awayGoals) {
+                                            partialMatches++;
+                                        }
+
+                                        resultMatchCount++;
+                                        const predWinner = pred.homeGoals > pred.awayGoals ? "home" : (pred.homeGoals < pred.awayGoals ? "away" : "draw");
+                                        const resultWinner = game.result.homeGoals > game.result.awayGoals ? "home" : (game.result.homeGoals < game.result.awayGoals ? "away" : "draw");
+                                        if (predWinner === resultWinner) {
+                                            resultMatches++;
+                                        }
+                                    }
+                                }
+                            });
+                        });
+
+                        stats[playerId] = {
+                            name: player.name,
+                            exactMatches: exactMatches,
+                            exactMatchCount: exactMatchCount,
+                            exactApprovement: exactMatchCount === 0 ? 0 : (exactMatches / exactMatchCount * 100).toFixed(1),
+                            exactPoints: exactPoints,
+                            partialMatches: partialMatches,
+                            partialMatchCount: partialMatchCount,
+                            partialApprovement: partialMatchCount === 0 ? 0 : (partialMatches / partialMatchCount * 100).toFixed(1),
+                            resultMatches: resultMatches,
+                            resultMatchCount: resultMatchCount,
+                            resultApprovement: resultMatchCount === 0 ? 0 : (resultMatches / resultMatchCount * 100).toFixed(1)
+                        };
+                    });
+
+                    let html = "";
+
+                    const sortedExact = Object.entries(stats).sort(function(a, b) { return b[1].exactPoints - a[1].exactPoints; });
+                    html += "<h3>📊 Tabela 1 - Palpites Exatos</h3>";
+                    html += "<table><thead><tr><th>Classificação</th><th>Jogador</th><th>Pontos</th><th>Apostas</th><th>Aproveitamento</th></tr></thead><tbody>";
+
+                    let posExact = 1;
+                    sortedExact.forEach(function(entry, idx) {
+                        const pStats = entry[1];
+                        if (idx > 0 && pStats.exactPoints !== sortedExact[idx - 1][1].exactPoints) {
+                            posExact = idx + 1;
+                        }
+                        html += "<tr><td><strong>" + posExact + "º</strong></td><td>" + escapeFilterHtml(pStats.name) + "</td><td><strong>" + pStats.exactPoints + "</strong></td><td>" + pStats.exactMatchCount + "</td><td>" + pStats.exactApprovement + "%</td></tr>";
+                    });
+                    html += "</tbody></table>";
+
+                    const sortedPartial = Object.entries(stats).sort(function(a, b) { return b[1].partialMatches - a[1].partialMatches; });
+                    html += "<h3 style=\"margin-top:30px;\">📊 Tabela 2 - Placar de Gols</h3>";
+                    html += "<table><thead><tr><th>Classificação</th><th>Jogador</th><th>Pontos</th><th>Apostas</th><th>Aproveitamento</th></tr></thead><tbody>";
+
+                    let posPartial = 1;
+                    sortedPartial.forEach(function(entry, idx) {
+                        const pStats = entry[1];
+                        if (idx > 0 && pStats.partialMatches !== sortedPartial[idx - 1][1].partialMatches) {
+                            posPartial = idx + 1;
+                        }
+                        html += "<tr><td><strong>" + posPartial + "º</strong></td><td>" + escapeFilterHtml(pStats.name) + "</td><td><strong>" + pStats.partialMatches + "</strong></td><td>" + pStats.partialMatchCount + "</td><td>" + pStats.partialApprovement + "%</td></tr>";
+                    });
+                    html += "</tbody></table>";
+
+                    const sortedResult = Object.entries(stats).sort(function(a, b) { return b[1].resultMatches - a[1].resultMatches; });
+                    html += "<h3 style=\"margin-top:30px;\">📊 Tabela 3 - Resultado (Vitória/Empate)</h3>";
+                    html += "<table><thead><tr><th>Classificação</th><th>Jogador</th><th>Pontos</th><th>Apostas</th><th>Aproveitamento</th></tr></thead><tbody>";
+
+                    let posResult = 1;
+                    sortedResult.forEach(function(entry, idx) {
+                        const pStats = entry[1];
+                        if (idx > 0 && pStats.resultMatches !== sortedResult[idx - 1][1].resultMatches) {
+                            posResult = idx + 1;
+                        }
+                        html += "<tr><td><strong>" + posResult + "º</strong></td><td>" + escapeFilterHtml(pStats.name) + "</td><td><strong>" + pStats.resultMatches + "</strong></td><td>" + pStats.resultMatchCount + "</td><td>" + pStats.resultApprovement + "%</td></tr>";
+                    });
+                    html += "</tbody></table>";
+
+                    document.getElementById("statisticsContent").innerHTML = html;
+                });
+            });
+        }
+
+        // TABELA FILTROS
+        let tableFiltersPlayers = null;
+        let tableFiltersWeeks = null;
+        let tableFilterCompetitions = [];
+        const excludedFilterCompetitions = new Set();
+
+        function loadTableFilters() {
+            const onError = function() {
+                document.getElementById("filteredSummary").textContent = "Não foi possível carregar os dados. Recarregue a página para tentar novamente.";
+                document.querySelector("#filteredClassificationTable tbody").innerHTML = "<tr><td colspan=\"3\">Dados indisponíveis.</td></tr>";
+                document.getElementById("filteredPredictionsList").innerHTML = "";
+            };
+
+            trackListener(getBolaoRef("players"), "value", function(snapshot) {
+                tableFiltersPlayers = snapshot.val() || {};
+                renderFilteredTables();
+            }, onError);
+
+            trackListener(getBolaoRef("weeks"), "value", function(snapshot) {
+                tableFiltersWeeks = snapshot.val() || {};
+                updateTableFilterOptions();
+                renderFilteredTables();
+            }, onError);
+        }
+
+        function normalizeFilterTeam(value) {
+            if (value === null || value === undefined) return "";
+            return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                .trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+        }
+
+        function updateTableFilterOptions() {
+            const competitions = new Set();
+            const teams = new Map();
+            function addTeam(value) {
+                if (value === null || value === undefined) return;
+                const label = String(value).trim().replace(/\s+/g, " ");
+                const key = normalizeFilterTeam(label);
+                if (!key) return;
+                const current = teams.get(key);
+                const accents = function(text) {
+                    return (text.normalize("NFD").match(/[\u0300-\u036f]/g) || []).length;
+                };
+                if (!current || accents(label) > accents(current)) teams.set(key, label);
+            }
+            Object.values(tableFiltersWeeks || {}).forEach(function(week) {
+                (week.games || []).forEach(function(game) {
+                    competitions.add(game.competition || "");
+                    addTeam(game.homeTeam);
+                    addTeam(game.awayTeam);
+                });
+            });
+            tableFilterCompetitions = Array.from(competitions).sort(function(a, b) {
+                return a.localeCompare(b, "pt-BR");
+            });
+            renderCompetitionFilter();
+            const teamSelect = document.getElementById("filterTeam");
+            const selectedTeam = normalizeFilterTeam(teamSelect.value);
+            teamSelect.innerHTML = "<option value=\"\">Todos os times</option>";
+            Array.from(teams.entries()).sort(function(a, b) {
+                return a[1].localeCompare(b[1], "pt-BR");
+            }).forEach(function(entry) {
+                const option = document.createElement("option");
+                option.value = entry[0];
+                option.textContent = entry[1];
+                teamSelect.appendChild(option);
+            });
+            teamSelect.value = teams.has(selectedTeam) ? selectedTeam : "";
+        }
+
+        function renderCompetitionFilter() {
+            document.getElementById("filterCompetitionOptions").innerHTML = tableFilterCompetitions.map(function(competition) {
+                const checked = excludedFilterCompetitions.has(competition) ? "" : "checked";
+                const labelText = competition || "Sem competição informada";
+                return "<label><input type=\"checkbox\" value=\"" + escapeFilterHtml(competition) + "\" " + checked + " onchange=\"setCompetitionIncluded(this.value, this.checked)\"><span>" + escapeFilterHtml(labelText) + "</span></label>";
+            }).join("") || "<small>Nenhuma competição cadastrada.</small>";
+
+            const included = tableFilterCompetitions.filter(function(competition) {
+                return !excludedFilterCompetitions.has(competition);
+            });
+            document.getElementById("filterCompetitionSummary").textContent =
+                !tableFilterCompetitions.length || included.length === tableFilterCompetitions.length ? "Todos os campeonatos" :
+                included.length === 0 ? "Nenhum campeonato selecionado" :
+                included.length === 1 ? (included[0] || "Sem competição informada") :
+                included.length + " de " + tableFilterCompetitions.length + " campeonatos";
+        }
+
+        function setCompetitionIncluded(competition, included) {
+            if (included) excludedFilterCompetitions.delete(competition);
+            else excludedFilterCompetitions.add(competition);
+            renderCompetitionFilter();
+            renderFilteredTables();
+        }
+
+        function setAllCompetitions(included) {
+            excludedFilterCompetitions.clear();
+            if (!included) {
+                tableFilterCompetitions.forEach(function(competition) {
+                    excludedFilterCompetitions.add(competition);
+                });
+            }
+            renderCompetitionFilter();
+            renderFilteredTables();
+        }
+
+        function getFilteredWeeks(weeks, filters) {
+            return Object.values(weeks || {}).map(function(week) {
+                return Object.assign({}, week, {
+                    games: (week.games || []).filter(function(game) {
+                        if (filters.excludedCompetitions && filters.excludedCompetitions.has(game.competition || "")) return false;
+                        if (filters.team && normalizeFilterTeam(game.homeTeam) !== normalizeFilterTeam(filters.team) && normalizeFilterTeam(game.awayTeam) !== normalizeFilterTeam(filters.team)) return false;
+                        if ((filters.startDate || filters.endDate) && !game.gameDate) return false;
+                        if (filters.startDate && game.gameDate < filters.startDate) return false;
+                        if (filters.endDate && game.gameDate > filters.endDate) return false;
+                        return true;
+                    })
+                });
+            }).filter(function(week) {
+                return week.games.length > 0;
+            }).sort(function(a, b) {
+                return b.weekNumber - a.weekNumber;
+            });
+        }
+
+        function clearTableFilters() {
+            excludedFilterCompetitions.clear();
+            renderCompetitionFilter();
+            ["filterStartDate", "filterEndDate", "filterTeam"].forEach(function(id) {
+                document.getElementById(id).value = "";
+            });
+            renderFilteredTables();
+        }
+
+        function renderFilteredTables() {
+            if (tableFiltersPlayers === null || tableFiltersWeeks === null) return;
+            const filters = {
+                excludedCompetitions: excludedFilterCompetitions,
+                startDate: document.getElementById("filterStartDate").value,
+                endDate: document.getElementById("filterEndDate").value,
+                team: document.getElementById("filterTeam").value
+            };
+            const summary = document.getElementById("filteredSummary");
+            const tbody = document.querySelector("#filteredClassificationTable tbody");
+            const predictionsList = document.getElementById("filteredPredictionsList");
+            if (filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
+                summary.textContent = "A data inicial deve ser anterior ou igual à data final.";
+                tbody.innerHTML = "<tr><td colspan=\"3\">Corrija o período selecionado.</td></tr>";
+                predictionsList.innerHTML = "";
+                return;
+            }
+            const filteredWeeks = getFilteredWeeks(tableFiltersWeeks, filters);
+            const games = [];
+            filteredWeeks.forEach(function(w) {
+                (w.games || []).forEach(function(g) { games.push(g); });
+            });
+            const finished = games.filter(function(game) { return Boolean(game.result); }).length;
+            summary.textContent = games.length + " jogo(s) encontrado(s): " + finished + " com resultado e " + (games.length - finished) + " pendente(s). Pontuação: 1 ponto por placar exato ou 2 pontos em jogos de peso 2.";
+
+            const playersList = Object.entries(tableFiltersPlayers).map(function(entry) {
+                return Object.assign({}, entry[1], { id: entry[0] });
+            });
+            const classification = calculateClassification(playersList, filteredWeeks);
+            let position = 1;
+            tbody.innerHTML = classification.map(function(player, index) {
+                if (index > 0 && player.points !== classification[index - 1].points) position = index + 1;
+                return "<tr><td><strong>" + position + "º</strong></td><td>" + escapeFilterHtml(player.name) + "</td><td><strong>" + player.points + "</strong></td></tr>";
+            }).join("") || "<tr><td colspan=\"3\">Nenhum jogador cadastrado neste bolão.</td></tr>";
+
+            predictionsList.innerHTML = filteredWeeks.map(function(week) {
+                const header = playersList.map(function(player) {
+                    return "<th>" + escapeFilterHtml(player.name) + "</th>";
+                }).join("");
+                const rows = week.games.map(function(game) {
+                    const predictions = playersList.map(function(player) {
+                        const pred = game.predictions && game.predictions[player.id];
+                        const hasPred = pred && pred.homeGoals !== null && pred.homeGoals !== undefined && pred.awayGoals !== null && pred.awayGoals !== undefined;
+                        const correct = game.result && hasPred && pred.homeGoals === game.result.homeGoals && pred.awayGoals === game.result.awayGoals;
+                        return "<td class=\"" + (correct ? "correct" : "") + "\">" + (hasPred ? escapeFilterHtml(pred.homeGoals) + "x" + escapeFilterHtml(pred.awayGoals) : "-") + "</td>";
+                    }).join("");
+                    const result = game.result ? "<strong>" + escapeFilterHtml(game.result.homeGoals) + " x " + escapeFilterHtml(game.result.awayGoals) + "</strong>" : "<span style=\"color:#a0aec0;\">Pendente</span>";
+                    return "<tr><td><strong>" + escapeFilterHtml(game.homeTeam) + " x " + escapeFilterHtml(game.awayTeam) + "</strong><br><small style=\"color:#718096;\">" + escapeFilterHtml(game.gameDate) + " · " + escapeFilterHtml(game.competition) + " " + (game.weight > 1 ? "(Peso 2)" : "") + "</small></td><td>" + result + "</td>" + predictions + "</tr>";
+                }).join("");
+                return "<h3>Semana " + escapeFilterHtml(week.weekNumber) + " - " + escapeFilterHtml(week.startDate) + " a " + escapeFilterHtml(week.endDate) + "</h3><div class=\"table-responsive\"><table class=\"predictions-table\"><thead><tr><th>Jogo</th><th>Resultado</th>" + header + "</tr></thead><tbody>" + rows + "</tbody></table></div>";
+            }).join("") || "<div class=\"empty-message\">Nenhum jogo encontrado para os filtros selecionados.</div>";
+        }
+
+        // INITIAL LOAD
+        window.addEventListener("load", function() {
+            initBoloesCatalog();
+        });
+    </script>
 </body>
 </html>
